@@ -21,6 +21,7 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--night);color:var
 #bossbar{display:none}#bossbar>i{background:var(--red)}
 .slots{display:flex;flex-wrap:wrap;align-items:center;gap:5px;align-self:flex-start;background:rgba(20,26,23,.62);border-radius:10px;padding:4px 8px 4px 7px}
 .slotlbl{font-size:11px;font-weight:800;color:var(--muted);margin-right:2px}
+.slotlbl.nx{margin:0 0 0 3px;color:var(--gold)}
 .slot{position:relative;width:24px;height:24px;border-radius:7px;background:rgba(20,26,23,.55);border:1px dashed var(--panel2);display:grid;place-items:center;font:700 11px var(--display);color:#1a1306;box-sizing:border-box}
 .slot.on{background:var(--gold);border:1px solid var(--gold)}
 .slot.extra{border-color:#c58bff}.slot.on.extra{background:#c58bff;border-color:#c58bff}
@@ -95,7 +96,7 @@ p{margin:0;color:var(--muted);line-height:1.45}
   <h1>Arqueiro da Muralha</h1>
   <button class="evhub" id="evHub" hidden></button>
   <p>Arraste o dedo (ou use WASD / setas) para mover o arqueiro em qualquer direção. O arqueiro atira sozinho. Não deixe os monstros chegarem até você.</p>
-  <p>Cada fase começa do zero: nível, cartas e evoluções de arma valem só naquela fase. Você pode escolher até 5 cartas por fase (a evolução de arma também conta); se não gostar das que aparecerem, pule e tente no próximo nível. Depois das 5, cada nível dá sozinho um prêmio sorteado: 5 gold ou +1% num atributo (só naquela fase). O que fica para sempre é o que você compra na Loja: atributos e armas. Se perder, o gold volta ao que era no começo da fase.</p>
+  <p>Cada fase começa do zero: nível, cartas e evoluções de arma valem só naquela fase. A fase começa com uma carta e você ganha outra nos níveis 5, 10, 15 e 20, até completar 5 cartas (a evolução de arma também conta); se não gostar das que aparecerem, pule e tente no próximo nível de carta. Os outros níveis dão sozinhos um prêmio sorteado: 5 gold ou +1% num atributo (só naquela fase). O que fica para sempre é o que você compra na Loja: atributos e armas. Se perder, o gold volta ao que era no começo da fase.</p>
   <p id="hubInfo"></p>
   <button class="btn" id="btnStart">Jogar</button>
   <button class="btn ghost" id="btnForest">Floresta · relaxar</button>
@@ -117,6 +118,8 @@ p{margin:0;color:var(--muted);line-height:1.45}
 <div class="modal" id="mAttr" hidden><div class="box">
   <h2>Loja</h2>
   <p class="gold" id="attrGold"></p>
+  <p class="tag" id="flUpTag" hidden>Melhorias da Floresta: valem só aqui na floresta e ficam para sempre.</p>
+  <div id="flUpList" style="display:flex;flex-direction:column;gap:8px" hidden></div>
   <p class="tag">Armas: caras, mas ficam para sempre. Depois de comprar, equipe na aba Armas.</p>
   <div id="weapList" style="display:flex;flex-direction:column;gap:8px"></div>
   <p class="tag">Atributos: cada compra custa 5 gold a mais</p>
@@ -173,7 +176,7 @@ const $=id=>document.getElementById(id);
 const PZ=2, SPAWNZ=31, HALF=4.6;
 
 // ---------- dados ----------
-// Cartas da fase: no máximo 5 por fase (MAX_SLOTS) e sem melhorias. Quem não gostar das oferecidas pula e tenta no próximo nível.
+// Cartas da fase: no máximo 5 por fase (MAX_SLOTS) e sem melhorias. Carta só nos níveis 1, 5, 10, 15 e 20 (isCardLv); quem não gostar pula e tenta no próximo nível de carta.
 const CARDS=[
  {id:'dupla',n:'Flecha dupla',t:'Arma',d:'+1 flecha por tiro',p:60,ic:'II'},
  {id:'perf',n:'Flecha perfurante',t:'Arma',d:'Atravessa +2 inimigos',p:70,ic:'→'},
@@ -212,7 +215,10 @@ const CARDS=[
  {id:'minas',n:'Minas terrestres',t:'Especial',d:'A cada 15 s uma mina aparece em qualquer lugar do mapa. Inimigo que pisa faz explodir: todos pertinho perdem 19,08% da vida',p:130,ic:'◉'},
 ];
 const MAX_SLOTS=5;
-// Prêmio de nível depois das 5 cartas (sem janela): sorteia entre +1% num atributo sorteado (vale só nesta fase) e 5 gold.
+// Ideia do Arteco (2026-12-02): a fase começa com uma carta (nível 1) e ganha outra a cada 5 níveis (5, 10, 15, 20), até completar as vagas.
+// Quem pula espera o próximo nível de carta (25, 30...). Nos outros níveis vem sozinho o prêmio sorteado (5 gold ou +1% num atributo).
+const isCardLv=l=>l===1||l%5===0, nextCardLv=l=>(Math.floor(l/5)+1)*5;
+// Prêmio dos níveis sem carta (sem janela): sorteia entre +1% num atributo sorteado (vale só nesta fase) e 5 gold.
 const LV_BONUS=1, LV_GOLD=5, ATTR_IC={dmg:'▲',atk:'»',mov:'B',xp:'✎'};
 const CARD_BY={}; CARDS.forEach(c=>CARD_BY[c.id]=c);
 const ATTRS=[
@@ -264,7 +270,7 @@ const WEAPONS=[
  {n:'Mísseis teleguiados',d:'Mísseis que perseguem o inimigo e explodem',dmg:14,rate:1.5,ph:175,p:330,shop:16000,col:0xd8e0e8,size:1.8,speed:17,boom:2.2,home:1},
  {n:'Canhão laser',d:'Raio que atravessa tudo na frente',dmg:7,rate:2.4,ph:200,p:360,shop:20000,col:0xff3355,size:1.8,speed:70,pierce:99},
 ];
-function fresh(){return {phase:1,gold:0,xp:0,lvl:1,weapon:0,baseWeapon:0,owned:[0],helper:false,helperOn:false,baby:false,babyOn:false,twin:false,twinOn:false,angel:0,attrs:{dmg:0,atk:0,mov:0,vida:0,xp:0},cards:{},wv:2,ev:{p:{},own:[],eq:null,seen:{}},fl:{sess:1,cut:0,trees:0,gold:0}};}
+function fresh(){return {phase:1,gold:0,xp:0,lvl:1,weapon:0,baseWeapon:0,owned:[0],helper:false,helperOn:false,baby:false,babyOn:false,twin:false,twinOn:false,angel:0,attrs:{dmg:0,atk:0,mov:0,vida:0,xp:0},cards:{},wv:2,ev:{p:{},own:[],eq:null,seen:{}},fl:{sess:1,cut:0,trees:0,gold:0,up:{dmg:0,atk:0,mov:0}}};}
 const clone=o=>JSON.parse(JSON.stringify(o));
 // Permanente: fase, gold, atributos e arma comprada na Loja. Temporário (só dentro da fase): XP, nível, cartas e evoluções de arma.
 function resetPhaseStuff(){S.lvl=1;S.xp=0;S.cards={};if(evEquipped())S.baseWeapon=Math.max(...(S.owned||[0])); // arma especial usa a melhor arma
@@ -272,12 +278,18 @@ function resetPhaseStuff(){S.lvl=1;S.xp=0;S.cards={};if(evEquipped())S.baseWeapo
 function stats(){
   const a=S.attrs,c=S.cards,W=curWeapon(),L=id=>c[id]||0,rb=(run&&run.bon)||{},B=k=>1+(rb[k]||0)/100; // B: bônus de nível da fase
   const fury=L('furia')&&run&&run.hp===1?1.25+.25*L('furia'):1; // Fúria: só com 1 coração
-  return {W, dmg:(1+.1*a.dmg)*W.dmg*(1+.3*L('afiada'))*fury*B('dmg'), rate:1.6*(1+.08*a.atk)*W.rate*(1+.3*L('rapido'))*fury*B('atk'), mov:9*(1+.06*a.mov)*(1+[0,.4,.7][L('botas')])*B('mov'),
+  const fm=run&&run.fl?flMul():{dmg:1,atk:1,mov:1}; // melhorias da Floresta: só valem dentro dela
+  return {W, dmg:(1+.1*a.dmg)*W.dmg*(1+.3*L('afiada'))*fury*B('dmg')*fm.dmg, rate:1.6*(1+.08*a.atk)*W.rate*(1+.3*L('rapido'))*fury*B('atk')*fm.atk, mov:9*(1+.06*a.mov)*(1+[0,.4,.7][L('botas')])*B('mov')*fm.mov,
     maxH:3+L('coracao'), xpm:(1+.1*a.xp)*(1+.3*L('estudo'))*B('xp'), big:L('gigante'), mira:!!c.mira, exec:L('exec'), push:L('empurra'), bonus:L('bonus'), shots:1+L('dupla'), pierce:2*L('perf')+(W.pierce||0), fogo:L('fogo'),
     gelo:L('gelo'), raio:L('raio'), ajud:!!(S.helper&&S.helperOn), cav:!!c.cav, ima:!!c.ima, goldm:1+.25*L('sorte'), esc:L('esc'), chuva:L('chuva'), minas:L('minas'), rico:L('rico')?1+2*L('rico'):0, crit:L('crit'), expl:L('expl'), vamp:!!c.vamp,
     muralha:L('muralha'), erva:L('erva'), estacas:L('estacas'), gelado:L('gelado'), lateral:L('lateral'), gigantes:L('gigantes'), certeiro:L('certeiro'), fury:fury>1};
 }
-const xpNeed=l=>Math.round(10*Math.pow(1.2,l-1));
+// XP por nível (2026-12-02): curva suave e do tamanho da fase. Quem derrota tudo chega no nível 20 (5ª carta) no fim da 4ª onda; quem deixa passar uns, na 5ª.
+// xpFase = XP que a fase inteira dá (ondas + chefe) com ganho de XP normal. O atributo Ganho de XP e a carta Aprendiz fazem as cartas chegarem antes.
+// Antes: 10 x 1,2^(nível-1), e a fase acabava entre o nível 6 e o 11.
+const XP_LV20=.65; // parte do XP da fase que leva ao nível 20
+const xpFase=()=>S.phase===1?92:104+7*Math.min(30,Math.round(.8*(S.phase-1)));
+const xpNeed=l=>xpFase()*XP_LV20*.05/(1.05**19-1)*1.05**(l-1);
 const ATTR_MAX=100; // nível máximo de cada atributo
 // Dobra até 80 gold (5, 10, 20, 40, 80) e depois sobe +7% por compra, para o nível 100 ser alcançável.
 const attrCost=n=>n<=4?5*2**n:Math.round(80*1.07**(n-4));
@@ -680,7 +692,7 @@ function isHardPhase(p){const k=Math.floor((p-1)/5);if(!S.seed)S.seed=1+(Math.ra
 function hardReward(){return Math.round(120*S.phase*stats().goldm);}
 function startPhase(keep){
   forestLook(false); HARD=isHardPhase(S.phase); stakeM.visible=false;
-  const pend=keep&&run?run.pendingLv:0;
+  const pend=keep&&run?run.pendingLv:1; // 1 = carta do nível 1, logo no começo da fase
   clearWorld();
   resetPhaseStuff();
   if(testMina&&location.hash==='#teste')S.cards.minas=1; // teste: já começa com Minas terrestres
@@ -1042,6 +1054,17 @@ addEventListener('keydown',e=>keys[e.key.length==1?e.key.toLowerCase():e.key]=1)
 // A vida cresce mais rápido que o gold: quanto mais longe, mais vale a pena melhorar Dano e Velocidade de ataque na Loja.
 const FL={trees:10,hp:6,hpG:1.25,gold:12,goldG:1.13,range:7.5,stand:3,auto:.7,x:4.3,z0:7.5,z1:24.5,W:3,H:3.75};
 const flHp=s=>Math.round(FL.hp*FL.hpG**(s-1)), flGold=s=>Math.round(FL.gold*FL.goldG**(s-1));
+// Melhorias da Floresta (ideia do Arteco, 2026-12-02): valem só dentro da floresta, para passar das sessões em que os atributos do modo normal já não bastam.
+// Compradas com gold na Loja aberta dentro da floresta e guardadas para sempre em S.fl.up. k = ganho por nível; preço = c0 x cg^nível; max 0 = sem limite.
+// Reinvestindo, a floresta vai umas 12 a 16 sessões mais longe em 1 hora; o gold que sobra para o modo normal fica perto do que era sem elas.
+const FLU=[
+ {id:'dmg',n:'Força',d:'+25% de dano nas árvores',k:.25,c0:25,cg:1.18,max:0},
+ {id:'atk',n:'Velocidade de ataque',d:'+10% de tiros',k:.1,c0:25,cg:1.2,max:20},
+ {id:'mov',n:'Movimento',d:'+10% de velocidade para andar',k:.1,c0:15,cg:1.35,max:10},
+];
+function flUp(){const F=S.fl||(S.fl={sess:1,cut:0,trees:0,gold:0});return F.up=Object.assign({dmg:0,atk:0,mov:0},F.up||{});}
+const flUpCost=(U,n)=>Math.round(U.c0*U.cg**n);
+function flMul(){const u=flUp(),m={};for(const U of FLU)m[U.id]=1+U.k*(u[U.id]||0);return m;}
 const fmtN=n=>{n=Math.round(n);return n<1e4?String(n):n<1e6?(n/1e3).toFixed(n<1e5?1:0).replace('.',',')+' mil':(n/1e6).toFixed(1).replace('.',',')+' mi';};
 // Árvores desenhadas no código, no estilo do jogo (contorno escuro grosso, cores chapadas com luz em cima).
 function flCanvas(draw){const c=document.createElement('canvas');c.width=256;c.height=320;const x=c.getContext('2d');x.lineJoin='round';x.lineCap='round';x.strokeStyle='#1c120c';draw(x);return c;}
@@ -1110,7 +1133,8 @@ function startForest(){try{AC=AC||new (window.AudioContext||window.webkitAudioCo
   const mk=mkSprite(ringTex,2.6,1.3,.35);mk.material.color.setHex(0xffd86a);mk.material.opacity=.8;mk.material.depthWrite=false;mk.visible=false;scene.add(mk);run.mark=mk;run.deco.push({m:mk});
   syncUnits();flPlace(FL.trees-run.cut).forEach((q,i)=>flSpawn(q.x,q.z,i));
   hud();toast('Floresta · Sessão '+run.sess);
-  if(!F.seen){F.seen=1;save();msg('Floresta','Modo relaxante: aqui não tem monstros. A arqueira atira nas árvores e, se você não mexer, ela vai sozinha até a árvore mais perto. Cada árvore que cai dá gold. Derrubou todas, começa uma sessão nova: árvores mais duras, que valem mais gold. A Loja abre daqui mesmo.',null);}}
+  if(!F.seen){F.seen=1;F.upSeen=1;save();msg('Floresta','Modo relaxante: aqui não tem monstros. A arqueira atira nas árvores e, se você não mexer, ela vai sozinha até a árvore mais perto. Cada árvore que cai dá gold. Derrubou todas, começa uma sessão nova: árvores mais duras, que valem mais gold. A Loja abre daqui mesmo, e lá tem melhorias que só valem na floresta: Força, Velocidade de ataque e Movimento.',null);}
+  else if(!F.upSeen){F.upSeen=1;save();msg('Novidade na Floresta','Agora a Loja da floresta tem Força, Velocidade de ataque e Movimento que só valem aqui. Quando as árvores ficarem duras demais, é só melhorar.',null);}}
 function exitForest(){$('mPause').hidden=true;clearWorld();run=null;save();showHub();}
 function flNewSession(){for(const d of run.deco)if(d.stump)scene.remove(d.m);run.deco=run.deco.filter(d=>!d.stump);
   run.sess=S.fl.sess;run.cut=0;flPlace(FL.trees).forEach((q,i)=>flSpawn(q.x,q.z,i));
@@ -1182,7 +1206,7 @@ function stepForest(dt){const st=stats(),P=player.position;run.t+=dt;
 function hudForest(){const s=run.sess;$('phase').textContent='Floresta · Sessão '+s;$('gold').textContent=S.gold+' gold';
   $('lvl').textContent=run.cut+'/'+FL.trees+' árvores';$('xp').style.width=(100*run.cut/FL.trees)+'%';
   const k=s+'|'+run.cut;if(run.infoK!==k){run.infoK=k;$('flInfo').textContent='Árvore: '+fmtN(flHp(s))+' de vida · '+fmtN(flGold(s))+' gold';}}
-const flPauseText=()=>'Floresta · Sessão '+run.sess+' · '+run.cut+'/'+FL.trees+' árvores · '+stats().W.n+' · '+S.gold+' gold. Árvores derrubadas: '+(S.fl.trees||0)+' · gold ganho na floresta: '+fmtN(S.fl.gold||0)+'.';
+const flPauseText=()=>'Floresta · Sessão '+run.sess+' · '+run.cut+'/'+FL.trees+' árvores · '+stats().W.n+' · '+S.gold+' gold. Árvores derrubadas: '+(S.fl.trees||0)+' · gold ganho na floresta: '+fmtN(S.fl.gold||0)+'. Melhorias da floresta: '+FLU.map(U=>U.n+' '+(flUp()[U.id]||0)).join(' · ')+'.';
 function flHubDraw(){const F=S.fl||{sess:1};$('btnForest').innerHTML='<img src="'+FL_ICON+'" alt=""> Floresta · relaxar <small>sessão '+F.sess+'</small>';}
 $('btnForest').onclick=startForest;
 addEventListener('pointerdown',()=>{try{if(AC&&AC.state==='suspended')AC.resume();}catch(_){}});
@@ -1305,9 +1329,10 @@ let fl=null;
 function flash(c){scene.background.setHex(c);clearTimeout(fl);fl=setTimeout(()=>scene.background.setHex(0x141a17),90);}
 let tt=null; function toast(t){const el=$('toast');el.textContent=t;el.style.opacity=1;clearTimeout(tt);tt=setTimeout(()=>el.style.opacity=0,1100);}
 let slotKey='';
-function drawSlots(){const own=ownedCards(),ev=evoCount(),k=own.map(c=>c.id).join()+'|'+ev+'|'+maxSlots();if(k===slotKey)return;slotKey=k;
+function drawSlots(){const own=ownedCards(),ev=evoCount(),nx=own.length+ev<maxSlots()?nextCardLv(S.lvl):0,k=own.map(c=>c.id).join()+'|'+ev+'|'+maxSlots()+'|'+nx;if(k===slotKey)return;slotKey=k;
   const it=own.map(c=>[c.ic,c.n]);for(let i=0;i<ev;i++)it.push(['★','Evolução de arma']);
   let h='<span class="slotlbl">Cartas</span>';const mx=maxSlots();for(let i=0;i<mx;i++){const c=it[i],x=i>=MAX_SLOTS?' extra':'';h+=c?`<span class="slot on${x}" title="${c[1]}">${c[0]}</span>`:`<span class="slot${x}"></span>`;}
+  if(nx)h+=`<span class="slotlbl nx">próxima: Nv ${nx}</span>`;
   $('slots').innerHTML=h;}
 function hud(){if(run.fl){hudForest();return;}const st=stats();drawSlots();
   $('hearts').textContent='♥'.repeat(Math.max(0,run.hp))+'♡'.repeat(Math.max(0,st.maxH-run.hp));
@@ -1315,21 +1340,25 @@ function hud(){if(run.fl){hudForest();return;}const st=stats();drawSlots();
   $('gold').textContent=S.gold+' gold'; $('lvl').textContent='Nv '+S.lvl+' · '+st.W.n;
   $('xp').style.width=(100*S.xp/xpNeed(S.lvl))+'%';
   $('bossbar').style.display=run.boss?'block':'none'; if(run.boss)$('bosshp').style.width=(100*run.boss.hp/run.boss.max)+'%';drawEvPill();}
-function showCards(){
-  const used=slotsUsed(),disc=cardDisc();
-  // Até 5 cartas por fase, e a evolução de arma conta como carta. Sem melhorias: quem não gostar das oferecidas pula e tenta no próximo nível.
-  // Com as 5 escolhidas não abre mais janela: cada nível dá sozinho um prêmio sorteado.
-  if(used>=maxSlots()){levelPrize(run.pendingLv);run.pendingLv=0;return;}
-  const pool=CARDS.filter(c=>!S.cards[c.id]);
-  const pick=[];
-  const NW=WEAPONS[(S.weapon||0)+1];
+// Cartas para escolher: a evolução de arma (se tiver) + cartas novas sorteadas, até 3.
+function cardPick(){const pool=CARDS.filter(c=>!S.cards[c.id]),pick=[],NW=WEAPONS[(S.weapon||0)+1];
   const EQ=evEquipped(); // com arma especial, a evolução dá a ela a força da próxima arma
   if(NW&&S.phase>=NW.ph)pick.push(EQ?{id:'_arma',n:'Evoluir: '+EVW[EQ].n,t:'Evolução de arma',d:'Ganha a força de: '+NW.n+' (só nesta fase)',p:NW.p,ic:'★'}:{id:'_arma',n:'Evoluir: '+NW.n,t:'Evolução de arma',d:NW.d,p:NW.p,ic:'★'});
   while(pick.length<3&&pool.length)pick.push(pool.splice(Math.random()*pool.length|0,1)[0]);
-  if(!pick.length){levelPrize(run.pendingLv);run.pendingLv=0;return;}
-  const newLv=S.lvl-run.pendingLv+1, free=newLv===2;
-  $('cardsTitle').textContent='Subiu para o nível '+newLv+'!'+(free?' Carta grátis':'');
-  $('cardsSub').textContent='Você pode ter até '+maxSlots()+' cartas nesta fase (tem '+used+'). Se não gostar destas, pule e tente no próximo nível.';
+  return pick;}
+function showCards(){
+  // Até 5 cartas por fase, e a evolução de arma conta como carta. Sem melhorias: quem não gostar das oferecidas pula e tenta no próximo nível de carta.
+  // Níveis pendentes em ordem: nível de carta (1, 5, 10, 15, 20...) com vaga abre a janela; os outros (e todos depois das 5 cartas) dão o prêmio sorteado.
+  let prize=0,pick=null,newLv=0;
+  while(run.pendingLv>0){newLv=S.lvl-run.pendingLv+1;
+    if(isCardLv(newLv)&&slotsUsed()<maxSlots()&&(pick=cardPick()).length)break;
+    pick=null;prize++;run.pendingLv--;}
+  if(prize)levelPrize(prize);
+  if(!pick)return;
+  const used=slotsUsed(),disc=cardDisc(),EQ=evEquipped(),free=newLv===1; // a carta do nível 1 é grátis
+  const lvs=[1];for(let l=5;lvs.length<maxSlots();l+=5)lvs.push(l);
+  $('cardsTitle').textContent=free?'Carta do nível 1 · grátis':'Nível '+newLv+'! Nova carta';
+  $('cardsSub').textContent='Você ganha carta nos níveis '+lvs.slice(0,-1).join(', ')+' e '+lvs[lvs.length-1]+' (tem '+used+' de '+maxSlots()+'). Se não gostar destas, pule e tente no nível '+nextCardLv(newLv)+'.';
   const L=$('cardList');L.innerHTML='';
   for(const c of pick){const arma=c.id==='_arma';
     const luck=!free&&cardLv('sorte')&&Math.random()<.1;
@@ -1341,7 +1370,7 @@ function showCards(){
       dailyAdd('cards');syncUnits();nextCard();};L.appendChild(b);}
   $('mCards').hidden=false;
 }
-// Prêmio automático de cada nível depois das 5 cartas: metade das vezes 5 gold, metade +1% num atributo sorteado (só nesta fase).
+// Prêmio automático dos níveis sem carta (e de todos depois das 5 cartas): metade das vezes 5 gold, metade +1% num atributo sorteado (só nesta fase).
 function levelPrize(n){let g=0;const at={};
   for(let i=0;i<n;i++){if(Math.random()<.5)g+=LV_GOLD;
     else{const A=ATTRS[Math.random()*ATTRS.length|0];run.bon[A.id]=(run.bon[A.id]||0)+LV_BONUS;at[A.id]=(at[A.id]||0)+LV_BONUS;}}
@@ -1351,6 +1380,10 @@ function levelPrize(n){let g=0;const at={};
 function nextCard(){run.pendingLv--;$('mCards').hidden=true;if(run.pendingLv>0)showCards();}
 $('btnSkip').onclick=nextCard;
 function showAttrs(){const L=$('attrList');L.innerHTML='';$('attrGold').textContent='Você tem '+S.gold+' gold.';
+  const inFl=!!(run&&run.fl),FLL=$('flUpList');FLL.innerHTML='';FLL.hidden=$('flUpTag').hidden=!inFl;$('btnAttrClose').textContent=inFl?'Voltar à floresta':'Voltar ao menu';
+  if(inFl){const u=flUp();for(const U of FLU){const n=u[U.id]||0,max=!!U.max&&n>=U.max,cost=flUpCost(U,n),ok=!max&&S.gold>=cost,b=document.createElement('button');b.className='card'+(ok?'':' off');
+    b.innerHTML=`<span class="ic">${n}</span><span class="tx"><span class="tag">Só na floresta</span><b>${U.n}</b><small>${U.d}${U.max?' (até o nível '+U.max+')':''}</small></span><span class="pr">${max?'Máximo':fmtN(cost)+' gold'}</span>`;
+    b.onclick=()=>{if(max){toast('Nível máximo ('+U.max+')');return;}if(!ok){toast('Gold insuficiente');return;}S.gold-=cost;u[U.id]=n+1;save();showAttrs();};FLL.appendChild(b);}}
   const WL=$('weapList');WL.innerHTML='';
   S.owned=S.owned||[0];
   if(WEAPONS.every((w,i)=>S.owned.includes(i)))WL.innerHTML='<p>Você já tem todas as armas.</p>';
@@ -1385,7 +1418,7 @@ addEventListener('keydown',e=>{if(e.key==='Escape'||e.key==='p'||e.key==='P'){if
 $('pResume').onclick=()=>{$('mPause').hidden=true;};
 $('pSound').onclick=()=>{muted=!muted;$('pSound').textContent='Som: '+(muted?'desligado':'ligado');try{localStorage.setItem('arqueiro-som',muted?'0':'1');}catch(_){}};
 try{if(localStorage.getItem('arqueiro-som')==='0'){muted=true;$('pSound').textContent='Som: desligado';}}catch(_){}
-$('pRestart').onclick=()=>{$('mPause').hidden=true;$('mCards').hidden=true;const k=keepHalf();startPhase();if(k)toast('+'+k+' gold guardado');};
+$('pRestart').onclick=()=>{$('mPause').hidden=true;$('mCards').hidden=true;const k=keepHalf();startPhase();if(k)toast('+'+k+' gold guardado');if(run.pendingLv)showCards();};
 $('pMenu').onclick=()=>{if(run&&run.fl){exitForest();return;}$('mPause').hidden=true;$('mCards').hidden=true;keepHalf();clearWorld();run=null;carry=false;showHub();};
 let carry=false;
 // Progresso salvo neste aparelho: sair e voltar continua de onde parou.
@@ -1442,7 +1475,7 @@ $('heroImg').src=archerCanvas('front',PAL_MAIN).toDataURL();
 // ---------- Atualização automática ----------
 // No site, cada publicação grava version.json com a versão nova. O jogo confere a cada minuto e quando você volta para a aba.
 // Se tiver versão nova, recarrega sozinho quando estiver no menu (nunca no meio da fase). O progresso fica salvo.
-const BUILD='777d9f6ade',BUILD_DATE='26/11 21:04'; // trocados na hora de publicar no site
+const BUILD='79374a7a29',BUILD_DATE='02/12 15:26'; // trocados na hora de publicar no site
 let updWant=null,updGoing=false;
 function menuLivre(){const semJanela=['mCards','mAttr','mQuit','mJourney','mDaily','mEvent','mArms','mPause','mMsg'].every(id=>$(id).hidden);
   if(run&&run.fl)return semJanela&&$('mStart').hidden; // na Floresta pode: tudo fica salvo a cada árvore, e o jogo volta direto para ela
