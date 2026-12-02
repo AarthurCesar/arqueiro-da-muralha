@@ -28,6 +28,20 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--night);color:var
 #btnPause{pointer-events:auto;background:var(--panel2);color:var(--ink);border:1px solid var(--panel2);border-radius:10px;padding:6px 10px;font:800 13px var(--body)}
 #btnFlShop{pointer-events:auto;background:var(--gold);color:#241a06;border:0;border-radius:10px;padding:6px 10px;font:800 13px var(--body)}
 .bar>i.fl{background:var(--green)}
+/* Melhorias da Floresta: 3 cartões fixos no rodapé (ideia do Arteco, 2026-12-02). Toca no cartão para comprar o próximo nível. */
+#flBar{position:fixed;left:0;right:0;bottom:0;z-index:3;display:flex;justify-content:center;gap:8px;padding:12px max(10px,env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(10px,env(safe-area-inset-left,0px));background:linear-gradient(transparent,rgba(20,26,23,.88) 40%)}
+.flu{position:relative;flex:1;max-width:150px;min-width:0;box-sizing:border-box;display:flex;flex-direction:column;gap:3px;background:var(--panel);border:2px solid var(--panel2);border-radius:14px;padding:7px 7px 7px;color:var(--ink);font:inherit;text-align:left;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.4)}
+.flu:focus-visible{outline:2px solid var(--gold)}
+.flu .lv{position:absolute;top:-9px;right:7px;background:var(--gold);color:#241a06;border-radius:999px;padding:1px 7px;font:800 11px var(--body);font-variant-numeric:tabular-nums}
+.flu .hd{display:flex;align-items:center;gap:4px;font:800 12px var(--body);white-space:nowrap}
+.flu .hd svg{width:20px;height:20px;flex:none}
+.flu .val{font:700 18px var(--display);color:var(--gold);line-height:1.15;white-space:nowrap;font-variant-numeric:tabular-nums}
+.flu .val small{font:800 11px var(--body);color:var(--muted);margin-left:3px}
+.flu .buy{display:flex;align-items:center;justify-content:center;gap:5px;border-radius:9px;padding:5px 4px;background:var(--green);color:#12260d;font:800 13px var(--body);font-variant-numeric:tabular-nums;white-space:nowrap}
+.flu.off .buy{background:var(--panel2);color:var(--muted)}
+.flu.max .buy{background:transparent;box-shadow:inset 0 0 0 1px var(--panel2);color:var(--gold)}
+.cn{display:inline-block;width:11px;height:11px;border-radius:50%;flex:none;background:radial-gradient(circle at 35% 35%,#fff6c0,#e8b14a 55%,#a86d12);box-shadow:0 0 0 1.5px #5a3a08}
+.flu.off .cn{opacity:.6}
 .dmg.gn{color:var(--gold);font-size:17px}
 #btnForest img{height:26px;vertical-align:-7px;margin-right:2px}#btnForest small{color:var(--muted);font-weight:700;font-size:13px}
 #btnAttr{pointer-events:auto;background:var(--gold);color:#241a06;border:0;border-radius:10px;padding:6px 10px;font:800 13px var(--body)}
@@ -88,6 +102,7 @@ p{margin:0;color:var(--muted);line-height:1.45}
   <div class="row" style="justify-content:flex-start;align-items:flex-start"><div class="slots" id="slots"></div><span class="pill" id="evPill" hidden></span><span class="pill" id="flInfo" hidden></span></div>
   <div class="bar" id="bossbar"><i id="bosshp"></i></div>
 </div>
+<div id="flBar" hidden></div>
 <div id="toast"></div>
 <div id="upd" hidden>Versão nova! Atualizando o jogo...</div>
 
@@ -118,8 +133,6 @@ p{margin:0;color:var(--muted);line-height:1.45}
 <div class="modal" id="mAttr" hidden><div class="box">
   <h2>Loja</h2>
   <p class="gold" id="attrGold"></p>
-  <p class="tag" id="flUpTag" hidden>Melhorias da Floresta: valem só aqui na floresta e ficam para sempre.</p>
-  <div id="flUpList" style="display:flex;flex-direction:column;gap:8px" hidden></div>
   <p class="tag">Armas: caras, mas ficam para sempre. Depois de comprar, equipe na aba Armas.</p>
   <div id="weapList" style="display:flex;flex-direction:column;gap:8px"></div>
   <p class="tag">Atributos: cada compra custa 5 gold a mais</p>
@@ -1042,7 +1055,7 @@ function syncUnits(){const st=stats();
 // ---------- controle ----------
 const ZMAX=PZ+10; let targetX=0,targetZ=PZ,drag=null; const keys={};
 const LIM={x0:-HALF,x1:HALF,z0:PZ,z1:ZMAX}; // até onde dá para andar (a Floresta libera a tela toda)
-addEventListener('pointerdown',e=>{if(e.target.closest('.modal,button'))return;drag={x:e.clientX,y:e.clientY,px:player.position.x,pz:player.position.z};});
+addEventListener('pointerdown',e=>{if(e.target.closest('.modal,button,#flBar'))return;drag={x:e.clientX,y:e.clientY,px:player.position.x,pz:player.position.z};});
 addEventListener('pointermove',e=>{if(!drag||paused())return;const w=Math.min(innerWidth,600);targetX=Math.max(LIM.x0,Math.min(LIM.x1,drag.px-(e.clientX-drag.x)/w*13));targetZ=Math.max(LIM.z0,Math.min(LIM.z1,drag.pz-(e.clientY-drag.y)/w*13));});
 addEventListener('pointerup',()=>drag=null); addEventListener('pointercancel',()=>drag=null);
 addEventListener('keydown',e=>keys[e.key.length==1?e.key.toLowerCase():e.key]=1); addEventListener('keyup',e=>keys[e.key.length==1?e.key.toLowerCase():e.key]=0);
@@ -1055,7 +1068,7 @@ addEventListener('keydown',e=>keys[e.key.length==1?e.key.toLowerCase():e.key]=1)
 const FL={trees:10,hp:6,hpG:1.25,gold:12,goldG:1.13,range:7.5,stand:3,auto:.7,x:4.3,z0:7.5,z1:24.5,W:3,H:3.75};
 const flHp=s=>Math.round(FL.hp*FL.hpG**(s-1)), flGold=s=>Math.round(FL.gold*FL.goldG**(s-1));
 // Melhorias da Floresta (ideia do Arteco, 2026-12-02): valem só dentro da floresta, para passar das sessões em que os atributos do modo normal já não bastam.
-// Compradas com gold na Loja aberta dentro da floresta e guardadas para sempre em S.fl.up. k = ganho por nível; preço = c0 x cg^nível; max 0 = sem limite.
+// Compradas com gold nos cartões do rodapé da floresta (flBar) e guardadas para sempre em S.fl.up. k = ganho por nível; preço = c0 x cg^nível; max 0 = sem limite.
 // Reinvestindo, a floresta vai umas 12 a 16 sessões mais longe em 1 hora; o gold que sobra para o modo normal fica perto do que era sem elas.
 const FLU=[
  {id:'dmg',n:'Força',d:'+25% de dano nas árvores',k:.25,c0:25,cg:1.18,max:0},
@@ -1065,6 +1078,29 @@ const FLU=[
 function flUp(){const F=S.fl||(S.fl={sess:1,cut:0,trees:0,gold:0});return F.up=Object.assign({dmg:0,atk:0,mov:0},F.up||{});}
 const flUpCost=(U,n)=>Math.round(U.c0*U.cg**n);
 function flMul(){const u=flUp(),m={};for(const U of FLU)m[U.id]=1+U.k*(u[U.id]||0);return m;}
+// Barra do rodapé (ideia do Arteco, 2026-12-02, com uma imagem de outro jogo só como referência de layout): sempre na tela durante a Floresta.
+// Cada cartão: nome, nível, quanto já melhorou e o preço do próximo nível. Verde = dá para comprar; toque compra na hora.
+const FLU_UI={
+ dmg:{t:'Força',u:'dano',ic:'<svg viewBox="0 0 24 24"><path d="M5 21 16 6" stroke="#1c120c" stroke-width="5.5" stroke-linecap="round"/><path d="M5 21 16 6" stroke="#a8703a" stroke-width="2.8" stroke-linecap="round"/><path d="M12 4.6Q16 .8 21.4 3.2Q23 9.2 18.6 12.8Z" fill="#d9e2e6" stroke="#1c120c" stroke-width="1.7" stroke-linejoin="round"/></svg>'},
+ atk:{t:'Velocidade',u:'tiros',ic:'<svg viewBox="0 0 24 24"><path d="M13.5 1.5 4.5 13.5H11L9 22.5 19.5 9H13Z" fill="#e8b14a" stroke="#1c120c" stroke-width="1.7" stroke-linejoin="round"/></svg>'},
+ mov:{t:'Movimento',u:'andar',ic:'<svg viewBox="0 0 24 24"><path d="M7 2.5H13.5V12.5L19.5 14.5Q21.5 15.4 21.5 17.6V20.5H5V12.5Z" fill="#a8703a" stroke="#1c120c" stroke-width="1.7" stroke-linejoin="round"/><path d="M5 17.6H21.5M7 6.5H13.5" stroke="#1c120c" stroke-width="1.5"/><path d="M1 9H4M1.5 13H3.5" stroke="#9fb0a5" stroke-width="1.6" stroke-linecap="round"/></svg>'},
+};
+let flBarKey='';
+function flBarBuild(){const B=$('flBar');B.innerHTML='';for(const U of FLU){const b=document.createElement('button');b.className='flu';b.id='flu-'+U.id;b.setAttribute('aria-label',U.n);
+  b.innerHTML=`<span class="lv"></span><span class="hd">${FLU_UI[U.id].ic}<b>${FLU_UI[U.id].t}</b></span><span class="val"></span><span class="buy"></span>`;b.onclick=()=>flBuy(U.id);B.appendChild(b);}flBarKey='';}
+function flBarDraw(){const u=flUp(),L=[];let k='';
+  for(const U of FLU){const n=u[U.id]||0,max=!!U.max&&n>=U.max,c=flUpCost(U,n),ok=!max&&S.gold>=c;L.push([U,n,max,c,ok]);k+=n+(max?'M':ok?'Y':'N')+'|';}
+  if(k===flBarKey)return;flBarKey=k;
+  for(const [U,n,max,c,ok] of L){const b=$('flu-'+U.id);b.classList.toggle('off',!ok&&!max);b.classList.toggle('max',max);
+    b.querySelector('.lv').textContent='Nv '+n;b.querySelector('.val').innerHTML='+'+Math.round(U.k*100*n)+'%<small>'+FLU_UI[U.id].u+'</small>';
+    b.querySelector('.buy').innerHTML=max?'Máximo':'<i class="cn"></i>'+fmtN(c);}}
+function flBuy(id){if(!run||!run.fl||paused())return;const U=FLU.find(x=>x.id===id),u=flUp(),n=u[id]||0,c=flUpCost(U,n);
+  if(U.max&&n>=U.max){toast('Nível máximo ('+U.max+')');return;}
+  if(S.gold<c){toast('Gold insuficiente');return;}
+  S.gold-=c;u[id]=n+1;save();flBarDraw();bump($('flu-'+id));sfx('bonus');}
+// A arqueira não entra embaixo da barra: o limite de baixo da floresta acompanha a altura dela.
+function flLim(){const r=$('flBar').getBoundingClientRect();if(!r.height)return;const z=cam.position.z+cam.top-r.top/innerHeight*(cam.top-cam.bottom);LIM.z0=Math.max(1.4,z+1);} // +1: os pés ficam uns 0,8 abaixo da posição
+flBarBuild();
 const fmtN=n=>{n=Math.round(n);return n<1e4?String(n):n<1e6?(n/1e3).toFixed(n<1e5?1:0).replace('.',',')+' mil':(n/1e6).toFixed(1).replace('.',',')+' mi';};
 // Árvores desenhadas no código, no estilo do jogo (contorno escuro grosso, cores chapadas com luz em cima).
 function flCanvas(draw){const c=document.createElement('canvas');c.width=256;c.height=320;const x=c.getContext('2d');x.lineJoin='round';x.lineCap='round';x.strokeStyle='#1c120c';draw(x);return c;}
@@ -1112,7 +1148,7 @@ const barTex=canvasTex(64,16,(x)=>{x.fillStyle='#fff';x.beginPath();x.roundRect?
 function forestLook(on){lane.visible=wall.visible=!on;for(const m of crenels)m.visible=!on;
   if(on){stakeM.visible=false;ground.material.color.setHex(0x3f7a3a);Object.assign(LIM,{x0:-HALF-.4,x1:HALF+.4,z0:1.4,z1:FL.z1});}
   else Object.assign(LIM,{x0:-HALF,x1:HALF,z0:PZ,z1:ZMAX});
-  $('hearts').hidden=on;$('slots').hidden=on;$('btnFlShop').hidden=!on;$('flInfo').hidden=!on;if(on)$('evPill').hidden=true;$('xp').classList.toggle('fl',on);$('bossbar').style.display='none';}
+  $('hearts').hidden=on;$('slots').hidden=on;$('btnFlShop').hidden=!on;$('flInfo').hidden=!on;$('flBar').hidden=!on;if(on){flBarKey='';flBarDraw();flLim();}if(on)$('evPill').hidden=true;$('xp').classList.toggle('fl',on);$('bossbar').style.display='none';}
 function flNear(x,z){let b=null,bd=1e9;for(const e of run.en){if(e.delay>0)continue;const d=(e.m.position.x-x)**2+(e.m.position.z-z)**2;if(d<bd){bd=d;b=e;}}return b;}
 function flPlace(n){const pts=[],P=player.position;let tries=0,gap=2.9;
   while(pts.length<n&&tries<4000){tries++;if(tries%600===0)gap*=.9;const x=(Math.random()*2-1)*FL.x,z=FL.z0+Math.random()*(FL.z1-FL.z0);
@@ -1127,15 +1163,15 @@ function startForest(){try{AC=AC||new (window.AudioContext||window.webkitAudioCo
   $('mStart').hidden=true;clearWorld();resetPhaseStuff();HARD=false;
   const F=S.fl=Object.assign({sess:1,cut:0,trees:0,gold:0},S.fl||{});if(F.cut>=FL.trees){F.sess++;F.cut=0;}
   run={fl:1,t:0,en:[],ar:[],bo:[],fx:[],deco:[],fireT:0,helpT:0,babyT:1,twinT:1.6,idle:FL.auto,sess:F.sess,cut:F.cut,nextT:0,done:false,bon:{},pendingLv:0,earned:0};
-  forestLook(true);player.position.set(0,0,2.6);targetX=0;targetZ=2.6;
+  forestLook(true);{const z0=Math.max(2.6,LIM.z0+.3);player.position.set(0,0,z0);targetX=0;targetZ=z0;}
   for(let i=0;i<24;i++){const k=.7+Math.random()*.45,m=mkSprite(FL_DECO[i%FL_DECO.length],k,k,.25);m.material.depthWrite=false; // grama e flores
     m.position.x=(Math.random()*2-1)*5.6;m.position.z=.5+Math.random()*26;scene.add(m);run.deco.push({m});}
   const mk=mkSprite(ringTex,2.6,1.3,.35);mk.material.color.setHex(0xffd86a);mk.material.opacity=.8;mk.material.depthWrite=false;mk.visible=false;scene.add(mk);run.mark=mk;run.deco.push({m:mk});
   syncUnits();flPlace(FL.trees-run.cut).forEach((q,i)=>flSpawn(q.x,q.z,i));
   hud();toast('Floresta · Sessão '+run.sess);
-  if(!F.seen){F.seen=1;F.upSeen=1;save();msg('Floresta','Modo relaxante: aqui não tem monstros. A arqueira atira nas árvores e, se você não mexer, ela vai sozinha até a árvore mais perto. Cada árvore que cai dá gold. Derrubou todas, começa uma sessão nova: árvores mais duras, que valem mais gold. A Loja abre daqui mesmo, e lá tem melhorias que só valem na floresta: Força, Velocidade de ataque e Movimento.',null);}
-  else if(!F.upSeen){F.upSeen=1;save();msg('Novidade na Floresta','Agora a Loja da floresta tem Força, Velocidade de ataque e Movimento que só valem aqui. Quando as árvores ficarem duras demais, é só melhorar.',null);}}
-function exitForest(){$('mPause').hidden=true;clearWorld();run=null;save();showHub();}
+  if(!F.seen){F.seen=1;F.upSeen=1;save();msg('Floresta','Modo relaxante: aqui não tem monstros. A arqueira atira nas árvores e, se você não mexer, ela vai sozinha até a árvore mais perto. Cada árvore que cai dá gold. Derrubou todas, começa uma sessão nova: árvores mais duras, que valem mais gold. Embaixo da tela ficam as melhorias que só valem aqui: Força, Velocidade de ataque e Movimento. É só tocar para comprar. A Loja de sempre também abre daqui.',null);}
+  else if(!F.upSeen){F.upSeen=1;save();msg('Novidade na Floresta','Agora a floresta tem Força, Velocidade de ataque e Movimento, que só valem aqui. Ficam embaixo da tela: é só tocar no cartão para comprar. Quando as árvores ficarem duras demais, é só melhorar.',null);}}
+function exitForest(){$('mPause').hidden=true;$('flBar').hidden=true;clearWorld();run=null;save();showHub();}
 function flNewSession(){for(const d of run.deco)if(d.stump)scene.remove(d.m);run.deco=run.deco.filter(d=>!d.stump);
   run.sess=S.fl.sess;run.cut=0;flPlace(FL.trees).forEach((q,i)=>flSpawn(q.x,q.z,i));
   toast('Sessão '+run.sess+': '+flType(run.sess).n);sfx('level');}
@@ -1203,7 +1239,7 @@ function stepForest(dt){const st=stats(),P=player.position;run.t+=dt;
   if(run.nextT>0){run.nextT-=dt;if(run.nextT<=0)flNewSession();}
   for(const f of [...run.fx]){f.life-=dt;if(f.upd)f.upd(f,dt);if(f.life<=0){scene.remove(f.m);if(f.own)f.m.material.dispose();run.fx.splice(run.fx.indexOf(f),1);}}
 }
-function hudForest(){const s=run.sess;$('phase').textContent='Floresta · Sessão '+s;$('gold').textContent=S.gold+' gold';
+function hudForest(){flBarDraw();const s=run.sess;$('phase').textContent='Floresta · Sessão '+s;$('gold').textContent=S.gold+' gold';
   $('lvl').textContent=run.cut+'/'+FL.trees+' árvores';$('xp').style.width=(100*run.cut/FL.trees)+'%';
   const k=s+'|'+run.cut;if(run.infoK!==k){run.infoK=k;$('flInfo').textContent='Árvore: '+fmtN(flHp(s))+' de vida · '+fmtN(flGold(s))+' gold';}}
 const flPauseText=()=>'Floresta · Sessão '+run.sess+' · '+run.cut+'/'+FL.trees+' árvores · '+stats().W.n+' · '+S.gold+' gold. Árvores derrubadas: '+(S.fl.trees||0)+' · gold ganho na floresta: '+fmtN(S.fl.gold||0)+'. Melhorias da floresta: '+FLU.map(U=>U.n+' '+(flUp()[U.id]||0)).join(' · ')+'.';
@@ -1321,7 +1357,7 @@ function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;
   // Com qualquer janela aberta (cartas, pausa...), solta o arrasto e mantém o arqueiro onde está
   if(paused()){drag=null;targetX=player.position.x;targetZ=player.position.z;for(const k in keys)keys[k]=0;}
   if(run&&!run.done&&!paused())step(dt);
-  if(run)hud(); $('hud').style.visibility=(run&&$('mStart').hidden)?'visible':'hidden'; let ox=0,oz=0; if(shakeA>0){ox=(Math.random()-.5)*shakeA;oz=(Math.random()-.5)*shakeA;shakeA=Math.max(0,shakeA-dt*2.5);cam.position.x+=ox;cam.position.z+=oz;}
+  if(run)hud(); $('hud').style.visibility=$('flBar').style.visibility=(run&&$('mStart').hidden)?'visible':'hidden'; let ox=0,oz=0; if(shakeA>0){ox=(Math.random()-.5)*shakeA;oz=(Math.random()-.5)*shakeA;shakeA=Math.max(0,shakeA-dt*2.5);cam.position.x+=ox;cam.position.z+=oz;}
   renderer.render(scene,cam); cam.position.x-=ox;cam.position.z-=oz; requestAnimationFrame(frame);}
 
 // ---------- UI ----------
@@ -1380,10 +1416,7 @@ function levelPrize(n){let g=0;const at={};
 function nextCard(){run.pendingLv--;$('mCards').hidden=true;if(run.pendingLv>0)showCards();}
 $('btnSkip').onclick=nextCard;
 function showAttrs(){const L=$('attrList');L.innerHTML='';$('attrGold').textContent='Você tem '+S.gold+' gold.';
-  const inFl=!!(run&&run.fl),FLL=$('flUpList');FLL.innerHTML='';FLL.hidden=$('flUpTag').hidden=!inFl;$('btnAttrClose').textContent=inFl?'Voltar à floresta':'Voltar ao menu';
-  if(inFl){const u=flUp();for(const U of FLU){const n=u[U.id]||0,max=!!U.max&&n>=U.max,cost=flUpCost(U,n),ok=!max&&S.gold>=cost,b=document.createElement('button');b.className='card'+(ok?'':' off');
-    b.innerHTML=`<span class="ic">${n}</span><span class="tx"><span class="tag">Só na floresta</span><b>${U.n}</b><small>${U.d}${U.max?' (até o nível '+U.max+')':''}</small></span><span class="pr">${max?'Máximo':fmtN(cost)+' gold'}</span>`;
-    b.onclick=()=>{if(max){toast('Nível máximo ('+U.max+')');return;}if(!ok){toast('Gold insuficiente');return;}S.gold-=cost;u[U.id]=n+1;save();showAttrs();};FLL.appendChild(b);}}
+  const inFl=!!(run&&run.fl);$('btnAttrClose').textContent=inFl?'Voltar à floresta':'Voltar ao menu';
   const WL=$('weapList');WL.innerHTML='';
   S.owned=S.owned||[0];
   if(WEAPONS.every((w,i)=>S.owned.includes(i)))WL.innerHTML='<p>Você já tem todas as armas.</p>';
@@ -1469,13 +1502,13 @@ $('btnStart').onclick=()=>{try{AC=AC||new (window.AudioContext||window.webkitAud
 
 function resize(){renderer.setSize(innerWidth,innerHeight);const asp=innerWidth/innerHeight;
   let H=33,W=H*asp; if(W<12.5){W=12.5;H=W/asp;}
-  cam.left=-W/2;cam.right=W/2;cam.top=H/2;cam.bottom=-H/2;const zc=-1.6+H/2;cam.position.set(0,60,zc);cam.lookAt(0,0,zc);cam.updateProjectionMatrix();}
+  cam.left=-W/2;cam.right=W/2;cam.top=H/2;cam.bottom=-H/2;const zc=-1.6+H/2;cam.position.set(0,60,zc);cam.lookAt(0,0,zc);cam.updateProjectionMatrix();if(run&&run.fl)flLim();}
 addEventListener('resize',resize); resize();
 $('heroImg').src=archerCanvas('front',PAL_MAIN).toDataURL();
 // ---------- Atualização automática ----------
 // No site, cada publicação grava version.json com a versão nova. O jogo confere a cada minuto e quando você volta para a aba.
 // Se tiver versão nova, recarrega sozinho quando estiver no menu (nunca no meio da fase). O progresso fica salvo.
-const BUILD='79374a7a29',BUILD_DATE='02/12 15:26'; // trocados na hora de publicar no site
+const BUILD='d52f1d9a40',BUILD_DATE='02/12 15:54'; // trocados na hora de publicar no site
 let updWant=null,updGoing=false;
 function menuLivre(){const semJanela=['mCards','mAttr','mQuit','mJourney','mDaily','mEvent','mArms','mPause','mMsg'].every(id=>$(id).hidden);
   if(run&&run.fl)return semJanela&&$('mStart').hidden; // na Floresta pode: tudo fica salvo a cada árvore, e o jogo volta direto para ela
