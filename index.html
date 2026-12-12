@@ -263,18 +263,26 @@ const ERAS=[
  {n:'Ninjas',tema:'ninja',ground:0x3b5e4c,lane:0x9a5a3a,goblin:ED('Ninja',drawNinja),lobo:ED('Raposa ninja',drawFox),golem:ED('Lutador de sumô',drawSumo),morcego:ED('Pipa-dragão',drawKite),ogro:ED('Shogun',drawShogun)},
  {n:'Vulcão',tema:'vulcao',ground:0x2a1d1a,lane:0x4a3a34,goblin:ED('Brasinha',drawEmber),lobo:ED('Salamandra',drawSalamander),golem:ED('Gigante de magma',drawMagma),morcego:ED('Fênix',drawPhoenix),ogro:ED('Dragão de lava',drawLavaDragon)},
 ];
+// Sala fofa (ideia do Arteco, 2026-12-12): não tem faixa de fases, só sai no sorteio depois da fase 100.
+const SALA_FOFA={n:'Sala fofa',tema:'fofa',ground:0xb08aa8,lane:0xb89be6,goblin:ED('Gatinho',drawKitten),lobo:ED('Novelo de lã',drawYarn),golem:ED('Ursinho de pelúcia',drawTeddy),morcego:ED('Borboleta de glitter',drawButterfly),ogro:ED('Gato preto',drawBlackCat)};
+const ERA_POOL=ERAS.concat([SALA_FOFA]); // mapas do sorteio depois da fase 100
 const ERA_LEN=10; // fases por mapa (era). Era 5 até 2026-12-12; o Arteco pediu 10.
-// Depois da fase 100 (pedido do Arteco, 2026-12-12): a cada 10 fases vem um dos 10 mapas, sorteado, nunca o mesmo duas vezes seguidas.
-// O sorteio usa a semente do jogador: a mesma fase cai sempre no mesmo mapa (perder e jogar de novo não troca o mapa).
-const eraMemo={seed:null,L:[]};
+// Depois da fase 100 (Arteco, 2026-12-12): a cada 10 fases sai um mapa de um sorteio sem repetição com os 11 mapas (os 10 e a sala fofa).
+// Nenhum volta antes de todos saírem; aí embaralha de novo, sem repetir o último. Usa a semente do jogador: a mesma fase cai sempre no mesmo mapa.
+const eraMemo={seed:null,bags:[]};
+const h32=(a,b)=>{let h=Math.imul(a^0x9e3779b9,0x85ebca6b)^Math.imul(b+0x632be5ab,0xc2b2ae35);h^=h>>>16;h=Math.imul(h,0x7feb352d);h^=h>>>15;h=Math.imul(h,0x846ca68b);h^=h>>>16;return h>>>0;};
+const mulberry=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;}; // números sorteados bem misturados
+function eraBag(b){const M=eraMemo,n=ERA_POOL.length;if(M.seed!==S.seed){M.seed=S.seed;M.bags=[];}
+  for(let i=M.bags.length;i<=b;i++){const r=mulberry(h32(S.seed|0,i));
+    const L=ERA_POOL.map((_,j)=>j);for(let j=n-1;j>0;j--){const t=Math.floor(r()*(j+1));[L[j],L[t]]=[L[t],L[j]];}
+    const prev=i?M.bags[i-1][n-1]:ERAS.length-1;if(L[0]===prev){const t=1+Math.floor(r()*(n-1));[L[0],L[t]]=[L[t],L[0]];}
+    M.bags.push(L);}
+  return M.bags[b];}
 function eraIdx(k){if(k<ERAS.length)return k; // k = bloco de 10 fases (0 = fases 1 a 10)
   if(!S.seed)S.seed=1+(Math.random()*1e6|0);
-  if(eraMemo.seed!==S.seed){eraMemo.seed=S.seed;eraMemo.L=[];}
-  const L=eraMemo.L;let prev=L.length?L[L.length-1]:ERAS.length-1;
-  for(let j=ERAS.length+L.length;j<=k;j++){const h=Math.abs(Math.sin(S.seed*.0213+j*45.164)*43758.5453)%1;let i=Math.floor(h*(ERAS.length-1));if(i>=prev)i++;L.push(i);prev=i;}
-  return L[k-ERAS.length];}
+  const q=k-ERAS.length,n=ERA_POOL.length;return eraBag(Math.floor(q/n))[q%n];}
 const eraBlock=ph=>Math.floor((ph-1)/ERA_LEN);
-const era=()=>ERAS[eraIdx(eraBlock(S.phase))];
+const era=()=>ERA_POOL[eraIdx(eraBlock(S.phase))];
 const RANDOM_AT=()=>ERA_LEN*ERAS.length+1; // fase em que começam os mapas sorteados (101)
 // Sons sintetizados (sem arquivos), liberados após o toque em Jogar.
 let AC=null,muted=false,lastShot=0,lastChop=0;
@@ -1358,6 +1366,152 @@ function partLeaf(x){x.save();x.translate(16,16);x.rotate(.6);xmE(x,0,0,12,6);x.
 function partPetal(x){x.save();x.translate(16,16);mp(x,[[0,12],[-10,0,-6,-8],[-2,-12,0,-6],[2,-12,6,-8],[10,0,0,12]]);x.fillStyle='#ffc2d8';x.fill();x.lineWidth=1.5;x.strokeStyle='#d86a98';x.stroke();x.restore();}
 function partBubble(x){mC(x,16,16,12);x.fillStyle='rgba(200,240,255,.25)';x.fill();x.lineWidth=2.5;x.strokeStyle='rgba(230,250,255,.95)';x.stroke();
   x.fillStyle='rgba(255,255,255,.95)';xmE(x,11,11,3.5,2.5,-.6);x.fill();}
+// ---------- Sala fofa (ideia do Arteco, 2026-12-12): só aparece no sorteio depois da fase 100 ----------
+// Chefe: gato preto de olho amarelo com pupila fininha. Os outros inimigos são bichinhos e brinquedos fofos, mas bravos.
+function sfSpark(x,cx,cy,r,c){x.save();x.translate(cx,cy);x.beginPath();x.moveTo(0,-r);x.quadraticCurveTo(r*.16,-r*.16,r,0);x.quadraticCurveTo(r*.16,r*.16,0,r);
+  x.quadraticCurveTo(-r*.16,r*.16,-r,0);x.quadraticCurveTo(-r*.16,-r*.16,0,-r);x.closePath();x.fillStyle=c||'#fff';x.fill();x.restore();} // brilhinho de glitter
+function sfHeart(x,cx,cy,s){x.beginPath();x.moveTo(cx,cy+s*.9);x.bezierCurveTo(cx-s*1.3,cy+s*.1,cx-s*.9,cy-s*.95,cx,cy-s*.35);x.bezierCurveTo(cx+s*.9,cy-s*.95,cx+s*1.3,cy+s*.1,cx,cy+s*.9);x.closePath();}
+function sfBow(x,cx,cy,s,c){for(const k of [-1,1]){mp(x,[[cx,cy],[cx+k*s*1.3,cy-s*.85],[cx+k*s*1.3,cy+s*.85]]);xmF(x,c,3);}mC(x,cx,cy,s*.38);xmF(x,c,3);}
+
+// comum: gatinho laranja
+function drawKitten(x){const O='#f4a25a',OD='#d47a30',W='#fff4e6',P='#ff9ab8';
+  mL(x,[[86,100],[108,92,106,70],[100,58]],8,O);mL(x,[[103,64],[100,58]],8,OD);
+  const bd=()=>xmE(x,64,96,22,19);bd();x.fillStyle=O;x.fill();x.save();bd();x.clip();x.fillStyle=W;xmE(x,64,106,13,14);x.fill();x.restore();bd();x.lineWidth=5;x.strokeStyle=XO;x.stroke();
+  for(const s of [-1,1]){xmE(x,64+s*10,114,8,6);xmF(x,W,4);}
+  for(const s of [-1,1]){mp(x,[[64+s*12,32],[64+s*28,6],[64+s*34,40]]);xmF(x,O,5);mp(x,[[64+s*17,32],[64+s*27,14],[64+s*30,36]]);x.fillStyle=P;x.fill();}
+  xmE(x,64,56,34,28);xmF(x,O,5);
+  x.lineCap='round';x.strokeStyle=OD;x.lineWidth=4;for(const s of [-1,0,1]){x.beginPath();x.moveTo(64+s*9,30);x.lineTo(64+s*7,39);x.stroke();}
+  xmE(x,64,70,15,10);x.fillStyle=W;x.fill();
+  for(const s of [-1,1]){const ex=64+s*15,ey=53;xmE(x,ex,ey,9,10);xmF(x,'#fff',3);mC(x,ex-s,ey+2.5,6.2);x.fillStyle='#5cc86a';x.fill();
+    mC(x,ex-s,ey+3,3.4);x.fillStyle='#120a06';x.fill();mC(x,ex-s*2.5,ey,1.8);x.fillStyle='#fff';x.fill();
+    x.lineWidth=5;x.strokeStyle=XO;x.beginPath();x.moveTo(ex+s*11,ey-13);x.lineTo(ex-s*7,ey-8);x.stroke();}
+  mp(x,[[60,64],[68,64],[64,69]]);x.fillStyle=P;x.fill();x.lineWidth=2;x.strokeStyle=XO;x.stroke();
+  x.lineWidth=2.5;x.beginPath();x.moveTo(64,69);x.quadraticCurveTo(60,75,55,72);x.moveTo(64,69);x.quadraticCurveTo(68,75,73,72);x.stroke();
+  mTeeth(x,[[58.5,72.5,1.6,3.5],[69.5,72.5,1.6,3.5]]);
+  x.lineWidth=2;x.strokeStyle='#6a4630';for(const s of [-1,1])for(const k of [-1,0,1]){x.beginPath();x.moveTo(64+s*15,69+k*3);x.lineTo(64+s*33,65+k*6);x.stroke();}
+  sfBow(x,38,30,8,'#ff6fae');}
+
+// rápido: novelo de lã rolando, com agulhas de tricô espetadas
+function drawYarn(x){const P='#ff7fb6',PD='#d4508c';
+  for(const s of [-1,1]){x.save();x.translate(64,64);x.rotate(s*.5);rr(x,-2.5,-58,5,50,2.5);xmF(x,'#e8c48a',3);mC(x,0,-59,5);xmF(x,s<0?'#7ad6c8':'#b99af0',3);x.restore();}
+  const th=[[84,46],[98,36,92,24],[86,12,102,8]];x.lineCap='round';x.lineWidth=9;x.strokeStyle=XO;mPath(x,th);x.stroke();x.lineWidth=4;x.strokeStyle=P;mPath(x,th);x.stroke();
+  mC(x,64,76,34);xmF(x,P,5);
+  x.save();mC(x,64,76,34);x.clip();x.lineWidth=3.2;x.strokeStyle=PD;
+  for(let i=0;i<6;i++){x.beginPath();x.ellipse(64,76,34,10+i*5,.5,0,7);x.stroke();}
+  for(let i=0;i<4;i++){x.beginPath();x.ellipse(64,76,8+i*6,34,-.4,0,7);x.stroke();}
+  x.fillStyle='rgba(255,255,255,.35)';xmE(x,52,60,12,7,-.5);x.fill();x.restore();
+  mC(x,64,76,34);x.lineWidth=5;x.strokeStyle=XO;x.stroke();
+  for(const s of [-1,1]){xmE(x,64+s*13,78,10,10.5);x.fillStyle='#ffe6f0';x.fill();mEye1(x,64+s*13,78,7.5,s,true);}
+  x.lineWidth=3.5;x.strokeStyle=XO;x.beginPath();x.arc(64,99,6,1.15*Math.PI,1.85*Math.PI);x.stroke();
+  x.strokeStyle='#fff';x.lineWidth=3.5;for(const [a,b,l] of [[22,34,14],[16,52,12],[110,60,12]]){x.beginPath();x.moveTo(a,b);x.lineTo(a,b-l);x.stroke();}}
+
+// tanque: ursinho de pelúcia com remendo de coração e um olho de botão
+function drawTeddy(x){const B='#c98a4e',BD='#9a6232',BL='#f0d2a8',P='#ff8fb8';
+  for(const s of [-1,1]){xmE(x,64+s*20,112,14,11);xmF(x,B,5);xmE(x,64+s*20,114,8,6);x.fillStyle=BL;x.fill();
+    x.fillStyle=BD;for(const k of [-1,0,1]){mC(x,64+s*20+k*4.5,108,1.8);x.fill();}}
+  for(const s of [-1,1]){mL(x,[[64+s*26,74],[64+s*44,86],[64+s*48,98]],16,B);mC(x,64+s*48,100,8);xmF(x,B,4);}
+  xmE(x,64,86,32,28);xmF(x,B,6);
+  xmE(x,64,90,20,18);x.fillStyle=BL;x.fill();
+  sfHeart(x,64,90,11);x.fillStyle=P;x.fill();x.lineWidth=3;x.strokeStyle=XO;x.stroke();
+  x.save();x.setLineDash([3,3]);x.lineWidth=2;x.strokeStyle='#fff';sfHeart(x,64,90,7.5);x.stroke();x.restore();
+  for(const s of [-1,1]){mC(x,64+s*25,20,12);xmF(x,B,5);mC(x,64+s*25,21,6.5);x.fillStyle=P;x.fill();}
+  xmE(x,64,42,32,27);xmF(x,B,6);
+  x.save();x.setLineDash([4,4]);x.lineWidth=2.5;x.strokeStyle=BD;x.beginPath();x.moveTo(64,16);x.lineTo(64,30);x.stroke();x.restore();
+  xmE(x,64,55,13,9);xmF(x,BL,3);
+  xmE(x,64,50,5,3.6);x.fillStyle=XO;x.fill();
+  x.lineWidth=2.5;x.strokeStyle=XO;x.beginPath();x.moveTo(64,53);x.lineTo(64,57);x.moveTo(58,60);x.quadraticCurveTo(64,55,70,60);x.stroke();
+  mC(x,50,40,7.5);xmF(x,'#4a3060',3);x.fillStyle='#c9b8e0';for(const [a,b] of [[-2.4,-2.4],[2.4,-2.4],[-2.4,2.4],[2.4,2.4]]){mC(x,50+a,40+b,1.3);x.fill();}
+  x.lineCap='round';x.lineWidth=4;x.strokeStyle=XO;x.beginPath();x.moveTo(40,28);x.lineTo(56,32);x.stroke();
+  mEye1(x,78,40,7,1,true);}
+
+// voador: borboleta de glitter (cabeça para baixo, olhando para a muralha)
+function drawButterfly(x){const B='#4a2a6a';
+  const wing=(cx,cy,rx,ry,rot,c1,c2)=>{x.save();x.translate(cx,cy);x.rotate(rot);xmE(x,0,0,rx,ry);const g=x.createRadialGradient(0,0,2,0,0,Math.max(rx,ry));
+    g.addColorStop(0,c2);g.addColorStop(1,c1);x.fillStyle=g;x.fill();x.lineWidth=5;x.strokeStyle=XO;x.stroke();x.restore();};
+  for(const s of [-1,1])wing(64+s*24,36,22,17,s*-.5,'#a86ae0','#ead6ff');
+  for(const s of [-1,1])wing(64+s*30,72,31,22,s*.45,'#ff6fbe','#ffe0f0');
+  x.fillStyle='#fff';for(const s of [-1,1])for(const [a,b,r] of [[30,70,5],[42,82,3.5],[22,36,4],[34,28,2.5]]){mC(x,64+s*a,b,r);x.fill();}
+  for(const s of [-1,1]){sfSpark(x,64+s*44,62,6.5,'#ffe27a');sfSpark(x,64+s*20,46,4.5,'#fff');sfSpark(x,64+s*36,88,4.5,'#ffe27a');}
+  xmE(x,64,58,7,30);xmF(x,B,4);
+  x.strokeStyle='#8a6aaa';x.lineWidth=2;for(let k=0;k<4;k++){x.beginPath();x.moveTo(58.5,42+k*7);x.lineTo(69.5,42+k*7);x.stroke();}
+  for(const s of [-1,1]){x.lineCap='round';x.lineWidth=3;x.strokeStyle=XO;x.beginPath();x.moveTo(64+s*4,100);x.quadraticCurveTo(64+s*10,110,64+s*17,116);x.stroke();mC(x,64+s*17,117,3.8);xmF(x,'#ffe27a',2.5);}
+  mC(x,64,94,11);xmF(x,B,4);
+  for(const s of [-1,1])mEye1(x,64+s*5,94,4,s,true);}
+
+// chefe: gato preto de olho amarelo (pupila fininha), coleira rosa com sininho
+function drawBlackCat(x){const K='#26222f',KL='#4c4660',P='#ff9ac0',Y='#ffd23a',D='#0d0b10';
+  mL(x,[[96,108],[116,98,112,76],[104,66,108,56]],12,K);
+  mp(x,[[30,122],[24,96,40,78],[64,70,88,78],[104,96,98,122]]);xmF(x,K,6);
+  x.save();x.lineCap='round';x.lineWidth=3;x.strokeStyle=KL;x.beginPath();x.moveTo(34,114);x.quadraticCurveTo(31,96,44,85);x.stroke();x.restore();
+  for(const s of [-1,1]){xmE(x,64+s*13,118,12,8);xmF(x,K,5);x.strokeStyle=KL;x.lineWidth=2;for(const k of [-1,1]){x.beginPath();x.moveTo(64+s*13+k*4,113);x.lineTo(64+s*13+k*4,119);x.stroke();}}
+  mp(x,[[38,80],[64,92,90,80],[92,89],[64,101,36,89]]);xmF(x,'#ff5fa6',4);
+  mC(x,64,99,7);xmF(x,'#ffd84a',3);x.lineWidth=2;x.strokeStyle=XO;x.beginPath();x.moveTo(64,100);x.lineTo(64,105);x.stroke();
+  for(const s of [-1,1]){mp(x,[[64+s*14,30],[64+s*36,4],[64+s*42,40]]);xmF(x,K,5);mp(x,[[64+s*20,30],[64+s*34,12],[64+s*37,34]]);x.fillStyle=P;x.fill();}
+  for(const s of [-1,1]){mp(x,[[64+s*30,56],[64+s*46,62],[64+s*34,68],[64+s*44,74],[64+s*28,74]]);xmF(x,K,5);} // pelinho da bochecha
+  xmE(x,64,52,39,31);xmF(x,K,6);
+  for(const s of [-1,1]){const ex=64+s*17,ey=50;
+    x.save();x.shadowColor='#ffe04a';x.shadowBlur=12;xmE(x,ex,ey,12,10,s*.12);x.fillStyle=Y;x.fill();x.restore();
+    xmE(x,ex,ey,12,10,s*.12);x.lineWidth=3.5;x.strokeStyle=D;x.stroke();
+    xmE(x,ex,ey+1,2.8,8.6);x.fillStyle=D;x.fill();
+    mC(x,ex-s*4,ey-3.5,2.3);x.fillStyle='#fff';x.fill();
+    mp(x,[[ex-s*13,ey-1],[ex+s*13,ey-10],[ex+s*15,ey-17],[ex-s*15,ey-17]]);x.fillStyle=K;x.fill(); // pálpebra brava
+    x.lineCap='round';x.lineWidth=3.5;x.strokeStyle=D;x.beginPath();x.moveTo(ex-s*13,ey-1);x.lineTo(ex+s*13,ey-10);x.stroke();}
+  mp(x,[[59,63],[69,63],[64,69]]);xmF(x,P,2.5);
+  x.lineCap='round';x.lineWidth=2.6;x.strokeStyle='#a89cc0';x.beginPath();x.moveTo(64,69);x.quadraticCurveTo(59,76,53,73);x.moveTo(64,69);x.quadraticCurveTo(69,76,75,73);x.stroke();
+  mTeeth(x,[[57.5,73.5,2,5],[70.5,73.5,2,5]],'#fff');
+  x.strokeStyle='#ece6f4';x.lineWidth=2.2;for(const s of [-1,1])for(const k of [-1,0,1]){x.beginPath();x.moveTo(64+s*20,67+k*4);x.lineTo(64+s*47,61+k*9);x.stroke();}
+  sfSpark(x,13,20,6.5,'#ffe27a');sfSpark(x,116,30,5,'#fff');sfSpark(x,10,92,5,'#ff9ad5');sfSpark(x,118,116,5.5,'#ffe27a');sfSpark(x,22,118,4,'#fff');}
+
+// --- Cenário da sala fofa ---
+function decCatTree(x){ // arranhador com casinha (128x160)
+  rr(x,12,140,104,16,6);xmF(x,'#b99af0',4);
+  for(const px of [40,92]){rr(x,px-7,62,14,80,3);xmF(x,'#ead6ae',4);x.strokeStyle='#b89870';x.lineWidth=2;for(let y=68;y<138;y+=6){x.beginPath();x.moveTo(px-6,y);x.lineTo(px+6,y+3);x.stroke();}}
+  rr(x,18,94,64,12,5);xmF(x,'#ff9ac0',4);
+  rr(x,54,20,64,44,18);xmF(x,'#ff9ac0',4);xmE(x,86,44,12,11);x.fillStyle='#5a3a5a';x.fill();x.lineWidth=3;x.strokeStyle=XO;x.stroke();
+  rr(x,48,60,76,10,5);xmF(x,'#b99af0',4);
+  x.lineWidth=2;x.strokeStyle=XO;x.beginPath();x.moveTo(28,106);x.lineTo(28,124);x.stroke();mC(x,28,128,6);xmF(x,'#ffd84a',3);
+  sfSpark(x,22,30,7,'#fff');sfSpark(x,34,58,4.5,'#ffe27a');}
+function decHeartPillow(x){ // almofada de coração com renda (128x112)
+  sfHeart(x,64,58,48);xmF(x,'#fff6fb',4);
+  x.save();x.setLineDash([2,5]);x.lineCap='round';x.lineWidth=3;x.strokeStyle='#ffb8d8';sfHeart(x,64,58,44);x.stroke();x.restore();
+  sfHeart(x,64,58,38);xmF(x,'#ff86bd',4);
+  x.fillStyle='rgba(255,255,255,.45)';xmE(x,42,40,9,6,-.6);x.fill();
+  mC(x,64,60,6);xmF(x,'#e05a98',3);x.fillStyle=XO;for(const s of [-1,1]){mC(x,64+s*2,60,1.2);x.fill();}
+  sfSpark(x,100,20,6,'#ffe27a');}
+function decBalloons(x){ // balões de coração (64x128)
+  x.lineWidth=1.8;x.strokeStyle='#6a5a7a';for(const [a,b] of [[18,36],[46,28],[32,56]]){x.beginPath();x.moveTo(a,b+12);x.quadraticCurveTo((a+32)/2+3,b+46,32,122);x.stroke();}
+  for(const [a,b,c] of [[18,36,'#ff8fc0'],[46,28,'#b99af0'],[32,56,'#ffd84a']]){sfHeart(x,a,b,14);xmF(x,c,3.5);x.fillStyle='rgba(255,255,255,.6)';xmE(x,a-6,b-5,2.6,4.5,-.4);x.fill();}
+  mC(x,32,122,3);x.fillStyle=XO;x.fill();}
+function decYarnBasket(x){ // cesta com novelos (96x80)
+  for(const [a,b,c] of [[30,30,'#ff8fc0'],[66,28,'#b99af0'],[48,20,'#8fe0c8']]){mC(x,a,b,15);x.fillStyle=c;x.fill();
+    x.save();mC(x,a,b,15);x.clip();x.lineWidth=2;x.strokeStyle='rgba(0,0,0,.2)';for(let k=0;k<4;k++){x.beginPath();x.ellipse(a,b,15,4+k*3.5,.6,0,7);x.stroke();}x.restore();
+    mC(x,a,b,15);x.lineWidth=4;x.strokeStyle=XO;x.stroke();}
+  mp(x,[[8,38],[88,38],[80,76],[16,76]]);xmF(x,'#c99a5a',4);
+  x.save();mp(x,[[8,38],[88,38],[80,76],[16,76]]);x.clip();x.strokeStyle='#8a6a3a';x.lineWidth=2;
+  for(let y=46;y<76;y+=7){x.beginPath();x.moveTo(4,y);x.lineTo(92,y);x.stroke();}for(let a=18;a<90;a+=10){x.beginPath();x.moveTo(a,38);x.lineTo(a-3,76);x.stroke();}x.restore();
+  rr(x,4,33,88,9,4);xmF(x,'#d8aa6a',3.5);
+  mL(x,[[30,40],[22,54],[8,60]],2.5,'#ff8fc0');}
+function decCatBed(x){ // caminha redonda de gato (128x96)
+  xmE(x,64,50,58,40);xmF(x,'#ff9ac0',5);
+  x.fillStyle='rgba(255,255,255,.5)';for(let i=0;i<14;i++){const t=i/14*Math.PI*2;mC(x,64+Math.cos(t)*51,50+Math.sin(t)*34,2.4);x.fill();}
+  xmE(x,64,54,42,26);xmF(x,'#fff0e6',4);
+  xmE(x,64,56,22,13);xmF(x,'#b99af0',3.5);
+  x.fillStyle='#fff';mC(x,64,59,4.5);x.fill();for(const [a,b] of [[-6,-3],[-2.2,-6],[2.2,-6],[6,-3]]){mC(x,64+a,58+b,1.9);x.fill();}}
+function decToyMouse(x){ // ratinho de brinquedo (64x48)
+  mL(x,[[46,28],[56,20],[60,32]],2.5,'#ff8fc0');
+  mp(x,[[8,30],[16,12,40,14],[52,22,48,34],[30,42,8,30]]);xmF(x,'#a8a0b8',3.5);
+  for(const [a,b] of [[22,14],[33,12]]){mC(x,a,b,6);xmF(x,'#ffb0cc',3);}
+  mC(x,9,30,2.6);x.fillStyle='#ff6fae';x.fill();
+  mC(x,18,24,2);x.fillStyle=XO;x.fill();}
+// tapete lilás com corações, barra de bolinhas e glitter (256x512, emenda em cima e embaixo)
+function laneFofa(x){const r=rndL(13);x.fillStyle='#b89be6';x.fillRect(0,0,256,512);
+  for(const ex of [0,256]){x.fillStyle='#8f6ad0';x.fillRect(ex?238:0,0,18,512);x.fillStyle='#e9dcff';x.fillRect(ex?234:18,0,4,512);
+    x.fillStyle='#fff';for(let b=8;b<512;b+=16){mC(x,ex?247:9,b,3);x.fill();}}
+  for(let row=0;row<8;row++)for(let col=0;col<4;col++){const a=58+col*56-(row%2)*28,b=32+row*64;if(a<30||a>226)continue;sfHeart(x,a,b,9);x.fillStyle='rgba(255,255,255,.8)';x.fill();}
+  for(let row=0;row<8;row++)for(let col=0;col<4;col++){const a=58+col*56-((row+1)%2)*28,b=row*64;if(a<30||a>226)continue;laneTile(x,()=>{mC(x,a,b,4);x.fillStyle='rgba(255,160,205,.9)';x.fill();});}
+  for(let i=0;i<70;i++){const a=26+r()*204,b=r()*512,c=r()<.45?'#fff3b0':'#ffffff',rs=1.6+r()*2.8;laneTile(x,()=>sfSpark(x,a,b,rs,c));}}
+function partGlitter(x){const g=x.createRadialGradient(16,16,0,16,16,9);g.addColorStop(0,'rgba(255,255,255,.9)');g.addColorStop(1,'rgba(255,255,255,0)');
+  x.fillStyle=g;x.fillRect(0,0,32,32);sfSpark(x,16,16,14,'#fff');}
 // Fase Difícil: 1 fase surpresa a cada 5 fases (2 por mapa desde que os mapas têm 10 fases), sorteada e obrigatória. Só se descobre ao entrar.
 // Inimigos bem mais fortes, rápidos e numerosos; gold x3 e prêmio grande.
 let HARD=false;
@@ -1441,7 +1595,9 @@ const TEMAS={
  ninja:{lane:laneNinja,tint:0xd6d6d6,deco:[{d:decSakura,cw:160,ch:160,w:3.4,role:'big'},{d:decBamboo,cw:96,ch:160,w:2,role:'big',sway:.6},{d:decLantern,cw:64,ch:112,w:.9,role:'small'},{d:decStones,cw:128,ch:80,w:1.9,role:'small'}],
    part:{draw:partPetal,n:30,size:[.25,.42],vz:[-1.5,-.9],vx:.5,amp:.6,spin:2,op:[.85,1]}},
  vulcao:{lane:laneVulcao,tint:0xd0d0d0,deco:[{d:decVolcano,cw:160,ch:128,w:3.6,role:'big'},{d:decDeadTree,cw:128,ch:160,w:2.6,role:'big'},{d:decSpire,cw:96,ch:128,w:1.8,role:'big'},{d:decLavaPool,cw:128,ch:64,w:2.2,role:'small'},{d:decSpire,cw:96,ch:128,w:1.1,role:'small'}],
-   part:{col:0xff9a3a,add:1,n:40,size:[.12,.3],vz:[1,2.4],amp:.35,fl:8,op:[.7,1]}}};
+   part:{col:0xff9a3a,add:1,n:40,size:[.12,.3],vz:[1,2.4],amp:.35,fl:8,op:[.7,1]}},
+ fofa:{lane:laneFofa,tint:0xc4c4c4,deco:[{d:decCatTree,cw:128,ch:160,w:2.8,role:'big'},{d:decHeartPillow,cw:128,ch:112,w:2.4,role:'big'},{d:decBalloons,cw:64,ch:128,w:1.4,role:'big',sway:1},{d:decYarnBasket,cw:96,ch:80,w:1.4,role:'small'},{d:decCatBed,cw:128,ch:96,w:1.7,role:'small'},{d:decToyMouse,cw:64,ch:48,w:.8,role:'small'}],
+   part:{draw:partGlitter,cols:[0xff9ad5,0xffe27a,0xc9a8ff,0x9ff3ff,0xffffff],add:1,n:46,size:[.16,.34],vz:[-.45,-.15],vx:.15,amp:.3,spin:1.2,fl:6,op:[.75,1]}}};
 function temaTex(k){const T=TEMAS[k];if(T.tx)return T.tx;
   const lt=canvasTex(256,512,x=>{x.lineJoin=x.lineCap='round';T.lane(x);});lt.wrapS=lt.wrapT=THREE.RepeatWrapping;lt.repeat.set(1,34*256/((HALF*2+1.4)*512));
   return T.tx={lane:lt,deco:T.deco.map(D=>xmCv(D.cw,D.ch,D.d)),part:T.part.draw?xmCv(32,32,T.part.draw):puffTex};}
@@ -1461,7 +1617,7 @@ function temaScene(k){const T=TEMAS[k],tx=temaTex(k);
     for(let j=0;j<4;j++)add(pick('small'),s*(HALF+3+Math.random()*5),Math.random()*34,.8+Math.random()*.3);}
   const P=T.part,xr=cam.right+1,zb=cam.position.z+cam.bottom,zh=cam.top-cam.bottom,rg=(a)=>a[0]+Math.random()*(a[1]-a[0]);run.snow=[];
   for(let i=0;i<P.n;i++){const sz=rg(P.size),m=mkSprite(tx.part,sz,sz,5),op=rg(P.op);m.material.depthWrite=false;m.renderOrder=1000;m.material.opacity=op;m.material.rotation=Math.random()*6;
-    if(P.col!=null)m.material.color.setHex(P.col);if(P.add)m.material.blending=THREE.AdditiveBlending;
+    if(P.col!=null)m.material.color.setHex(P.col);else if(P.cols)m.material.color.setHex(P.cols[Math.random()*P.cols.length|0]); // glitter de várias coresif(P.add)m.material.blending=THREE.AdditiveBlending;
     m.position.x=(Math.random()*2-1)*xr;m.position.z=zb+Math.random()*zh;scene.add(m);
     const f={m,vz:rg(P.vz),vx:P.vx||0,ph:Math.random()*6,amp:P.amp||0,spin:P.spin?(Math.random()*2-1)*P.spin:0,fl:P.fl||0,op};run.deco.push(f);run.snow.push(f);}}
 // Coisas no ar (neve do Natal, folhas, areia, bolhas, pétalas, brasas) e enfeites que balançam
@@ -1677,7 +1833,7 @@ function showDaily(){const d=ensureDaily(),L=$('dailyList');L.innerHTML='';
 // Jornada: 10 eras (mapas) de 5 fases; a última não acaba. Um trecho de história e o chefe de cada era.
 const STORY=['Goblins e lobos saem da floresta. A muralha ainda aguenta.','Piratas atacam pelo rio, com escadas e gritos de guerra.','Soldados e tanques empurram os portões. O reino pede arqueiros.','Robôs das fábricas marcham em fila. A muralha precisa de reforço.','Naves descem sobre a muralha. Vencer a Nave-mãe abre um portal para o passado.',
  'O portal leva a muralha para a pré-história. Dinossauros correm em bando.','Areia e pirâmides: múmias acordam e escorpiões saem das dunas.','A muralha afunda no mar. Caranguejos e tubarões atacam entre os corais.','Na terra dos ninjas, sombras pulam do bambuzal. O Shogun quer a muralha.','O chão vira lava e o Dragão de lava guarda o último portal.'];
-const STORY_RND='Depois do Vulcão o portal enlouquece: a cada '+ERA_LEN+' fases a muralha cai num dos mapas, sorteado. Cada fase é uma luta a mais, e o recorde é o seu alvo.';
+const STORY_RND='Depois do Vulcão o portal enlouquece: a cada '+ERA_LEN+' fases a muralha cai num mapa sorteado, e nenhum se repete antes de todos saírem. Um deles é novo: uma sala fofa cheia de glitter, onde manda o Gato preto. Cada fase é uma luta a mais, e o recorde é o seu alvo.';
 function showJourney(){const p=S.phase,k=eraBlock(p),rnd=p>=RANDOM_AT(),nextAt=(k+1)*ERA_LEN+1;
   $('journeyGoal').textContent='Recorde: fase '+(S.best||0)+'. '+(rnd?'Mapas sorteados: agora '+era().n+'. Novo sorteio na fase '+nextAt+'.'
     :k+1<ERAS.length?'Próxima era na fase '+nextAt+' ('+ERAS[k+1].n+').':'Depois da fase '+(nextAt-1)+', a cada '+ERA_LEN+' fases o mapa é sorteado.');
@@ -1705,7 +1861,7 @@ function revive(){let from='';
 function phaseWon(){run.done=true; S.best=Math.max(S.best||0,S.phase); dailyAdd('win'); if(!run.hurt)dailyAdd('flaw');
   const eraEnd=S.phase%ERA_LEN===0,ek=S.phase/ERA_LEN;
   const nxt=()=>{S.phase++;carry=true;showHub();};
-  const era2=eraEnd?' Portal da era '+ERAS[eraIdx(ek-1)].n+' fechado. '+(ek>=ERAS.length?'Próximo mapa (sorteado): ':'Próxima era: ')+ERAS[eraIdx(ek)].n+'.':'';
+  const era2=eraEnd?' Portal da era '+ERA_POOL[eraIdx(ek-1)].n+' fechado. '+(ek>=ERAS.length?'Próximo mapa (sorteado): ':'Próxima era: ')+ERA_POOL[eraIdx(ek)].n+'.':'';
   if(XM==='azar'){const g=Math.round(XMAS.azar.prize*S.phase*stats().goldm);S.gold+=g;
     msg('Natal do azar vencido!','Você derrotou o Goblin Noel e salvou o Natal! Prêmio: '+g+' gold, além do gold extra dos inimigos.'+era2,nxt);return;}
   if(XM==='sorte'){const g=Math.round(25*S.phase*stats().goldm);S.gold+=g;
@@ -2296,7 +2452,7 @@ $('heroImg').src=archerCanvas('front',PAL_MAIN).toDataURL();
 // No site, cada publicação grava version.json com a versão nova. O jogo confere a cada minuto, quando você volta para a aba e toda vez que volta ao menu.
 // Só com internet: antes de recarregar, baixa a versão nova inteira; se não conseguir, continua jogando na versão atual.
 // Se tiver versão nova, recarrega sozinho quando estiver no menu (nunca no meio da fase). O progresso fica salvo.
-const BUILD='59ddcb85cd',BUILD_DATE='12/12 15:18'; // trocados na hora de publicar no site
+const BUILD='0162741fe7',BUILD_DATE='12/12 15:30'; // trocados na hora de publicar no site
 let updWant=null,updGoing=false,updBad={v:'',n:0,until:0},updLast=0,hubBoot=false;
 function menuLivre(){const semJanela=['mCards','mAttr','mQuit','mJourney','mDaily','mEvent','mArms','mPause','mMsg'].every(id=>$(id).hidden);
   if(run&&run.fl)return semJanela&&$('mStart').hidden; // na Floresta pode: tudo fica salvo a cada árvore, e o jogo volta direto para ela
