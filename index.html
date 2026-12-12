@@ -256,14 +256,26 @@ const ERAS=[
  {n:'Guerra',ground:0x4b5a3a,lane:0x4a4a46,goblin:E('Soldado',0x6b7a4a,'box'),lobo:E('Moto',0x333333,'cone'),golem:E('Tanque',0x55623a,'cyl'),morcego:E('Drone',0x888888,'oct'),ogro:E('General Blindado',0x3e4a2a,'cyl')},
  {n:'Robôs',ground:0x2a2f3a,lane:0x50586a,goblin:E('Robô',0x9aa6b2,'box'),lobo:E('Robô-roda',0xd0a040,'sph'),golem:E('Mecha',0x5a6a80,'box'),morcego:E('Drone laser',0xff5050,'oct'),ogro:E('Robô Gigante',0x7a8aa0,'box')},
  {n:'Invasão alienígena',ground:0x1d1430,lane:0x3a2a55,goblin:E('Alien',0x6cff8a,'sph'),lobo:E('Alien veloz',0x40e0d0,'cone'),golem:E('Alien blindado',0x8a40c0,'oct'),morcego:E('Disco voador',0xc0c0d0,'disc'),ogro:E('Nave-mãe',0x9050ff,'disc')},
- // Mapas novos (pedido do Arteco, 2026-12-10): fases 26 a 50. O último continua depois da fase 50. Cenário de cada um em TEMAS.
+ // Mapas novos (pedido do Arteco, 2026-12-10): fases 51 a 100 desde que os mapas têm 10 fases. Depois da 100 o mapa é sorteado (eraIdx). Cenário de cada um em TEMAS.
  {n:'Dinossauros',tema:'dino',ground:0x5f8a3a,lane:0xa88452,goblin:ED('Homem das cavernas',drawCaveman),lobo:ED('Raptor',drawRaptor),golem:ED('Tricerátops',drawTrike),morcego:ED('Pterodáctilo',drawPtero),ogro:ED('T-Rex',drawTRex)},
  {n:'Egito',tema:'egito',ground:0xb39d74,lane:0xc9995a,goblin:ED('Múmia',drawMummy),lobo:ED('Escorpião',drawScorpion),golem:ED('Esfinge',drawSphinx),morcego:ED('Escaravelho',drawScarab),ogro:ED('Faraó',drawPharaoh)},
  {n:'Fundo do mar',tema:'mar',ground:0x1f557f,lane:0xd8c08a,goblin:ED('Caranguejo',drawCrab),lobo:ED('Tubarão',drawShark),golem:ED('Baiacu',drawPuffer),morcego:ED('Água-viva',drawJelly),ogro:ED('Kraken',drawKraken)},
  {n:'Ninjas',tema:'ninja',ground:0x3b5e4c,lane:0x9a5a3a,goblin:ED('Ninja',drawNinja),lobo:ED('Raposa ninja',drawFox),golem:ED('Lutador de sumô',drawSumo),morcego:ED('Pipa-dragão',drawKite),ogro:ED('Shogun',drawShogun)},
  {n:'Vulcão',tema:'vulcao',ground:0x2a1d1a,lane:0x4a3a34,goblin:ED('Brasinha',drawEmber),lobo:ED('Salamandra',drawSalamander),golem:ED('Gigante de magma',drawMagma),morcego:ED('Fênix',drawPhoenix),ogro:ED('Dragão de lava',drawLavaDragon)},
 ];
-const era=()=>ERAS[Math.min(Math.floor((S.phase-1)/5),ERAS.length-1)];
+const ERA_LEN=10; // fases por mapa (era). Era 5 até 2026-12-12; o Arteco pediu 10.
+// Depois da fase 100 (pedido do Arteco, 2026-12-12): a cada 10 fases vem um dos 10 mapas, sorteado, nunca o mesmo duas vezes seguidas.
+// O sorteio usa a semente do jogador: a mesma fase cai sempre no mesmo mapa (perder e jogar de novo não troca o mapa).
+const eraMemo={seed:null,L:[]};
+function eraIdx(k){if(k<ERAS.length)return k; // k = bloco de 10 fases (0 = fases 1 a 10)
+  if(!S.seed)S.seed=1+(Math.random()*1e6|0);
+  if(eraMemo.seed!==S.seed){eraMemo.seed=S.seed;eraMemo.L=[];}
+  const L=eraMemo.L;let prev=L.length?L[L.length-1]:ERAS.length-1;
+  for(let j=ERAS.length+L.length;j<=k;j++){const h=Math.abs(Math.sin(S.seed*.0213+j*45.164)*43758.5453)%1;let i=Math.floor(h*(ERAS.length-1));if(i>=prev)i++;L.push(i);prev=i;}
+  return L[k-ERAS.length];}
+const eraBlock=ph=>Math.floor((ph-1)/ERA_LEN);
+const era=()=>ERAS[eraIdx(eraBlock(S.phase))];
+const RANDOM_AT=()=>ERA_LEN*ERAS.length+1; // fase em que começam os mapas sorteados (101)
 // Sons sintetizados (sem arquivos), liberados após o toque em Jogar.
 let AC=null,muted=false,lastShot=0,lastChop=0;
 function sfx(k){if(muted||!AC)return;const t=AC.currentTime;
@@ -1346,7 +1358,7 @@ function partLeaf(x){x.save();x.translate(16,16);x.rotate(.6);xmE(x,0,0,12,6);x.
 function partPetal(x){x.save();x.translate(16,16);mp(x,[[0,12],[-10,0,-6,-8],[-2,-12,0,-6],[2,-12,6,-8],[10,0,0,12]]);x.fillStyle='#ffc2d8';x.fill();x.lineWidth=1.5;x.strokeStyle='#d86a98';x.stroke();x.restore();}
 function partBubble(x){mC(x,16,16,12);x.fillStyle='rgba(200,240,255,.25)';x.fill();x.lineWidth=2.5;x.strokeStyle='rgba(230,250,255,.95)';x.stroke();
   x.fillStyle='rgba(255,255,255,.95)';xmE(x,11,11,3.5,2.5,-.6);x.fill();}
-// Fase Difícil: 1 fase surpresa por mapa (a cada 5 fases), sorteada e obrigatória. Só se descobre ao entrar.
+// Fase Difícil: 1 fase surpresa a cada 5 fases (2 por mapa desde que os mapas têm 10 fases), sorteada e obrigatória. Só se descobre ao entrar.
 // Inimigos bem mais fortes, rápidos e numerosos; gold x3 e prêmio grande.
 let HARD=false;
 const HARD_WAVES=5;
@@ -1355,7 +1367,7 @@ const HARD_WAVES=5;
 const HARD_K={hp:1.5,count:1.25,speed:1.1,interval:.85,minInt:.3,boss:1.3,summon:4,gold:3,drop:2};
 const NORM_K={hp:1,count:1,speed:1,interval:1,minInt:.35,boss:1,summon:5,gold:1,drop:1}; // fase normal
 function isHardPhase(p){const k=Math.floor((p-1)/5);if(!S.seed)S.seed=1+(Math.random()*1e6|0);
-  const h=Math.abs(Math.sin(S.seed*.0137+k*12.9898)*43758.5453)%1,lo=k===0?2:1; // no 1º mapa nunca é a fase 1
+  const h=Math.abs(Math.sin(S.seed*.0137+k*12.9898)*43758.5453)%1,lo=k===0?2:1; // nunca é a fase 1
   return p===5*k+lo+Math.floor(h*(6-lo));}
 function hardReward(){return Math.round(120*S.phase*stats().goldm);}
 // ---------- Fase de Natal (ideia do Arteco, 2026-12-04) ----------
@@ -1475,7 +1487,7 @@ function startPhase(keep){
   evPillKey=''; player.position.x=0; player.position.z=PZ; targetX=0; targetZ=PZ;
   setLook(curEra()); themeScene();
   if(HARD){const red=new THREE.Color(1,.68,.62);ground.material.color.multiply(red);lane.material.color.multiply(red);}
-  syncUnits(); hud(); if(HARD){banner('FASE DIFÍCIL!');toast('Surpresa! Muito gold, muito perigo');sfx('boss');shake(.6);}else if(!XM)toast('Fase '+S.phase+': '+era().n+(run.ev?' · '+run.ev.e.n+'!':''));
+  syncUnits(); hud(); if(HARD){banner('FASE DIFÍCIL!');toast('Surpresa! Muito gold, muito perigo');sfx('boss');shake(.6);}else if(!XM)toast('Fase '+S.phase+': '+era().n+(S.phase>=RANDOM_AT()?' (sorteado)':'')+(run.ev?' · '+run.ev.e.n+'!':''));
 }
 function waveCount(w){return Math.round((6+2*w+Math.min(30,Math.round(.8*(S.phase-1))))*PK().count);}
 // Vida dos inimigos pensada para 200+ fases: x7 na fase 20, x23 na 50, x65 na 100, x209 na 200 (fase 1 pela metade).
@@ -1664,20 +1676,18 @@ function showDaily(){const d=ensureDaily(),L=$('dailyList');L.innerHTML='';
   $('mStart').hidden=true;$('mDaily').hidden=false;}
 // Jornada: 10 eras (mapas) de 5 fases; a última não acaba. Um trecho de história e o chefe de cada era.
 const STORY=['Goblins e lobos saem da floresta. A muralha ainda aguenta.','Piratas atacam pelo rio, com escadas e gritos de guerra.','Soldados e tanques empurram os portões. O reino pede arqueiros.','Robôs das fábricas marcham em fila. A muralha precisa de reforço.','Naves descem sobre a muralha. Vencer a Nave-mãe abre um portal para o passado.',
- 'O portal leva a muralha para a pré-história. Dinossauros correm em bando.','Areia e pirâmides: múmias acordam e escorpiões saem das dunas.','A muralha afunda no mar. Caranguejos e tubarões atacam entre os corais.','Na terra dos ninjas, sombras pulam do bambuzal. O Shogun quer a muralha.','O chão vira lava e o Dragão de lava guarda o último portal. Cada fase é uma luta a mais, e o recorde é o seu alvo.'];
-const LAST_ERA_AT=()=>5*(ERAS.length-1)+1; // fase em que começa a última era (46)
-function showJourney(){const p=S.phase,inEra=Math.min(ERAS.length-1,Math.floor((p-1)/5));
-  const nextAt=p<LAST_ERA_AT()?inEra*5+6:null;
-  $('journeyGoal').textContent='Recorde: fase '+(S.best||0)+'. '+(nextAt?'Próxima era na fase '+nextAt+' ('+ERAS[inEra+1].n+').':'Você está na era infinita: a dificuldade sobe a cada fase e o recorde é o seu alvo.');
-  $('journeyBar').style.width=(p>=LAST_ERA_AT()?100:((p-1)%5)/5*100)+'%';
+ 'O portal leva a muralha para a pré-história. Dinossauros correm em bando.','Areia e pirâmides: múmias acordam e escorpiões saem das dunas.','A muralha afunda no mar. Caranguejos e tubarões atacam entre os corais.','Na terra dos ninjas, sombras pulam do bambuzal. O Shogun quer a muralha.','O chão vira lava e o Dragão de lava guarda o último portal.'];
+const STORY_RND='Depois do Vulcão o portal enlouquece: a cada '+ERA_LEN+' fases a muralha cai num dos mapas, sorteado. Cada fase é uma luta a mais, e o recorde é o seu alvo.';
+function showJourney(){const p=S.phase,k=eraBlock(p),rnd=p>=RANDOM_AT(),nextAt=(k+1)*ERA_LEN+1;
+  $('journeyGoal').textContent='Recorde: fase '+(S.best||0)+'. '+(rnd?'Mapas sorteados: agora '+era().n+'. Novo sorteio na fase '+nextAt+'.'
+    :k+1<ERAS.length?'Próxima era na fase '+nextAt+' ('+ERAS[k+1].n+').':'Depois da fase '+(nextAt-1)+', a cada '+ERA_LEN+' fases o mapa é sorteado.');
+  $('journeyBar').style.width=((p-1)%ERA_LEN)/ERA_LEN*100+'%';
   const L=$('journeyList');L.innerHTML='';
-  ERAS.forEach((E,i)=>{const last=i===ERAS.length-1,from=i*5+1,to=last?Infinity:i*5+5;
-    const past=p>to,cur=!past&&p>=from;
-    const st=past?'✓ Feita':cur?'▶ Agora':'🔒';
-    const range=last?'fases '+from+'+':'fases '+from+'–'+to;
-    const d=document.createElement('div');d.className='card'+(past?' done':cur?'':' off');d.style.boxSizing='border-box';d.style.width='100%';
-    d.innerHTML=`<span class="ic">${i+1}</span><span class="tx"><b>${E.n} · ${range}</b><small style="display:block;margin-top:3px">${STORY[i]}</small><small style="display:block;margin-top:3px">Chefe: ${E.ogro.n}</small></span><span class="pr">${st}</span>`;
-    L.appendChild(d);});
+  const card=(ic,title,txt,sub,past,cur)=>{const d=document.createElement('div');d.className='card'+(past?' done':cur?'':' off');d.style.boxSizing='border-box';d.style.width='100%';
+    d.innerHTML=`<span class="ic">${ic}</span><span class="tx"><b>${title}</b><small style="display:block;margin-top:3px">${txt}</small><small style="display:block;margin-top:3px">${sub}</small></span><span class="pr">${past?'✓ Feita':cur?'▶ Agora':'🔒'}</span>`;
+    L.appendChild(d);};
+  ERAS.forEach((E,i)=>{const from=i*ERA_LEN+1,to=(i+1)*ERA_LEN;card(i+1,E.n+' · fases '+from+'–'+to,STORY[i],'Chefe: '+E.ogro.n,p>to,p>=from&&p<=to);});
+  card('?','Mapas sorteados · fases '+RANDOM_AT()+'+',STORY_RND,rnd?'Agora: '+era().n:'Chefe: o do mapa sorteado',false,rnd);
   $('mStart').hidden=true;$('mJourney').hidden=false;}
 $('btnJourney').onclick=showJourney;
 $('btnJourneyClose').onclick=()=>{$('mJourney').hidden=true;showHub();};
@@ -1693,9 +1703,9 @@ function revive(){let from='';
   toast('Anjo da Guarda: você reviveu!'+(from==='loja'?' (restam '+S.angel+')':''));save();return true;}
 // Sem fim: o jogo é contínuo. Cada era (5 fases, até a fase 20) fecha um portal; depois a dificuldade só sobe. O recorde é a maior fase vencida.
 function phaseWon(){run.done=true; S.best=Math.max(S.best||0,S.phase); dailyAdd('win'); if(!run.hurt)dailyAdd('flaw');
-  const eraEnd=S.phase%5===0&&S.phase<LAST_ERA_AT();
+  const eraEnd=S.phase%ERA_LEN===0,ek=S.phase/ERA_LEN;
   const nxt=()=>{S.phase++;carry=true;showHub();};
-  const era2=eraEnd?' Portal da era '+ERAS[S.phase/5-1].n+' fechado. Próxima era: '+ERAS[S.phase/5].n+'.':'';
+  const era2=eraEnd?' Portal da era '+ERAS[eraIdx(ek-1)].n+' fechado. '+(ek>=ERAS.length?'Próximo mapa (sorteado): ':'Próxima era: ')+ERAS[eraIdx(ek)].n+'.':'';
   if(XM==='azar'){const g=Math.round(XMAS.azar.prize*S.phase*stats().goldm);S.gold+=g;
     msg('Natal do azar vencido!','Você derrotou o Goblin Noel e salvou o Natal! Prêmio: '+g+' gold, além do gold extra dos inimigos.'+era2,nxt);return;}
   if(XM==='sorte'){const g=Math.round(25*S.phase*stats().goldm);S.gold+=g;
@@ -2286,7 +2296,7 @@ $('heroImg').src=archerCanvas('front',PAL_MAIN).toDataURL();
 // No site, cada publicação grava version.json com a versão nova. O jogo confere a cada minuto, quando você volta para a aba e toda vez que volta ao menu.
 // Só com internet: antes de recarregar, baixa a versão nova inteira; se não conseguir, continua jogando na versão atual.
 // Se tiver versão nova, recarrega sozinho quando estiver no menu (nunca no meio da fase). O progresso fica salvo.
-const BUILD='6c334dfea7',BUILD_DATE='10/12 20:17'; // trocados na hora de publicar no site
+const BUILD='59ddcb85cd',BUILD_DATE='12/12 15:18'; // trocados na hora de publicar no site
 let updWant=null,updGoing=false,updBad={v:'',n:0,until:0},updLast=0,hubBoot=false;
 function menuLivre(){const semJanela=['mCards','mAttr','mQuit','mJourney','mDaily','mEvent','mArms','mPause','mMsg'].every(id=>$(id).hidden);
   if(run&&run.fl)return semJanela&&$('mStart').hidden; // na Floresta pode: tudo fica salvo a cada árvore, e o jogo volta direto para ela
