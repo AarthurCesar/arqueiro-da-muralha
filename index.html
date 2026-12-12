@@ -121,7 +121,7 @@ p{margin:0;color:var(--muted);line-height:1.45}
   <button class="btn ghost" id="btnArms">Armas</button>
   <button class="btn ghost" id="btnShop">Loja</button>
   <button class="btn ghost" id="btnQuit">Sair</button>
-  <div class="row" id="testBar" hidden style="flex-wrap:wrap;justify-content:center"><button class="btn ghost" id="tPrev">Fase -5</button><button class="btn ghost" id="tNext">Fase +5</button><button class="btn ghost" id="tNext50">Fase +50</button><button class="btn ghost" id="tGold">+1000 gold</button><button class="btn ghost" id="tRare">Moeda rara: 0,819%</button><button class="btn ghost" id="tEv">Evento: automático</button><button class="btn ghost" id="tEvAdd">+50 itens do evento</button><button class="btn ghost" id="tFl">Floresta: sessão +5</button><button class="btn ghost" id="tMina">Minas: normal</button><button class="btn ghost" id="tXm">Natal: automático</button></div>
+  <div class="row" id="testBar" hidden style="flex-wrap:wrap;justify-content:center"><button class="btn ghost" id="tPrev">Fase -5</button><button class="btn ghost" id="tNext">Fase +5</button><button class="btn ghost" id="tNext50">Fase +50</button><button class="btn ghost" id="tGold">+1000 gold</button><button class="btn ghost" id="tRare">Moeda rara: 0,819%</button><button class="btn ghost" id="tEv">Evento: automático</button><button class="btn ghost" id="tEvAdd">+50 itens do evento</button><button class="btn ghost" id="tFl">Floresta: sessão +5</button><button class="btn ghost" id="tMina">Minas: normal</button><button class="btn ghost" id="tCarta">Carta nova: nenhuma</button><button class="btn ghost" id="tXm">Natal: automático</button></div>
   <p class="tag" id="verTag">Protótipo · formas simples no lugar da arte</p>
 </div></div>
 <div class="modal" id="mCards" hidden><div class="box">
@@ -226,6 +226,15 @@ const CARDS=[
  {id:'pechincha',n:'Pechincha',t:'Passiva',d:'Cartas e evoluções de arma custam 30% menos',p:60,ic:'%'},
  // Ideia do Arteco (2026-11-27)
  {id:'minas',n:'Minas terrestres',t:'Especial',d:'A cada 15 s uma mina aparece em qualquer lugar do mapa. Inimigo que pisa faz explodir: todos pertinho perdem 19,08% da vida',p:130,ic:'◉'},
+ // Cartas novas (pedido do Arteco, 2026-12-12): continuam valendo as 5 cartas por fase
+ {id:'bume',n:'Bumerangue',t:'Arma nova',d:'A cada 2,5 s joga um bumerangue que vai e volta, acertando na ida e na volta',p:130,ic:'↺'},
+ {id:'veneno',n:'Flecha venenosa',t:'Arma',d:'Envenena: 30% do dano por segundo, por 4 s. Quando um inimigo envenenado morre, o veneno passa para até 3 por perto',p:90,ic:'V'},
+ {id:'divide',n:'Flecha dividida',t:'Arma',d:'Ao acertar, a flecha se parte em duas na diagonal, cada uma com metade do dano',p:100,ic:'Y'},
+ {id:'vento',n:'Ventania',t:'Especial',d:'A cada 20 s, o vento empurra todos os inimigos para trás',p:120,ic:'≈'},
+ {id:'balista',n:'Balista na muralha',t:'Especial',d:'A cada 8 s, uma flecha gigante sai da muralha e atravessa o caminho todo (4x dano)',p:130,ic:'⇑'},
+ {id:'neve',n:'Nevasca',t:'Especial',d:'A cada 25 s, todos os inimigos congelam por 2 s',p:120,ic:'❆'},
+ {id:'bonus2',n:'Bônus em dobro',t:'Passiva',d:'Flecha tripla e relógio duram o dobro do tempo',p:50,ic:'×2'},
+ {id:'cao',n:'Cão de guarda',t:'Defesa',d:'Um cachorro na muralha morde o inimigo que chega perto: tira 60% da vida a cada 6 s (do chefe, 6%)',p:100,ic:'C'},
 ];
 const MAX_SLOTS=5;
 // Ideia do Arteco (2026-12-02): a fase começa com uma carta (nível 1) e ganha outra a cada 5 níveis (5, 10, 15, 20), até completar as vagas.
@@ -290,7 +299,7 @@ function sfx(k){if(muted||!AC)return;const t=AC.currentTime;
   if(k==='shot'){if(t-lastShot<.09)return;lastShot=t;}
   if(k==='chop'){if(t-lastChop<.08)return;lastChop=t;}
   const P={shot:[880,440,.05,'square',.03],hit:[220,110,.06,'triangle',.05],kill:[520,180,.12,'sawtooth',.05],hurt:[160,60,.3,'sawtooth',.12],
-    level:[520,1040,.25,'triangle',.08],chop:[420,170,.07,'triangle',.07],mina:[150,40,.4,'sawtooth',.13],tree:[190,55,.45,'triangle',.13],bonus:[700,1400,.15,'sine',.08],win:[392,784,.5,'triangle',.1],boss:[90,60,.6,'sawtooth',.12]}[k];
+    level:[520,1040,.25,'triangle',.08],chop:[420,170,.07,'triangle',.07],mina:[150,40,.4,'sawtooth',.13],tree:[190,55,.45,'triangle',.13],bonus:[700,1400,.15,'sine',.08],bal:[240,70,.22,'sawtooth',.08],vento:[180,520,.45,'sine',.06],neve:[1400,700,.4,'sine',.05],au:[620,330,.1,'square',.045],win:[392,784,.5,'triangle',.1],boss:[90,60,.6,'sawtooth',.12]}[k];
   const o=AC.createOscillator(),g=AC.createGain();o.type=P[3];o.frequency.setValueAtTime(P[0],t);o.frequency.exponentialRampToValueAtTime(P[1],t+P[2]);
   g.gain.setValueAtTime(P[4],t);g.gain.exponentialRampToValueAtTime(.0001,t+P[2]);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+P[2]+.02);}
 
@@ -325,7 +334,8 @@ function stats(){
   return {W, dmg:(1+.1*a.dmg)*W.dmg*(1+.3*L('afiada'))*fury*B('dmg')*fm.dmg, rate:1.6*(1+.08*a.atk)*W.rate*(1+.3*L('rapido'))*fury*B('atk')*fm.atk, mov:9*(1+.06*a.mov)*(1+[0,.4,.7][L('botas')])*B('mov')*fm.mov,
     maxH:3+L('coracao'), xpm:(1+.1*a.xp)*(1+.3*L('estudo'))*B('xp'), big:L('gigante'), mira:!!c.mira, exec:L('exec'), push:L('empurra'), bonus:L('bonus'), shots:1+L('dupla'), pierce:2*L('perf')+(W.pierce||0), fogo:L('fogo'),
     gelo:L('gelo'), raio:L('raio'), ajud:!!(S.helper&&S.helperOn), cav:!!c.cav, ima:!!c.ima, goldm:1+.25*L('sorte'), esc:L('esc'), chuva:L('chuva'), minas:L('minas'), rico:L('rico')?1+2*L('rico'):0, crit:L('crit'), expl:L('expl'), vamp:!!c.vamp,
-    muralha:L('muralha'), erva:L('erva'), estacas:L('estacas'), gelado:L('gelado'), lateral:L('lateral'), gigantes:L('gigantes'), certeiro:L('certeiro'), fury:fury>1};
+    muralha:L('muralha'), erva:L('erva'), estacas:L('estacas'), gelado:L('gelado'), lateral:L('lateral'), gigantes:L('gigantes'), certeiro:L('certeiro'),
+    bume:L('bume'), veneno:L('veneno'), divide:L('divide'), vento:L('vento'), balista:L('balista'), neve:L('neve'), bonus2:L('bonus2'), cao:L('cao'), fury:fury>1};
 }
 // XP por nível (2026-12-02): curva suave e do tamanho da fase. Quem derrota tudo chega no nível 20 (5ª carta) no fim da 4ª onda; quem deixa passar uns, na 5ª.
 // xpFase = XP que a fase inteira dá (ondas + chefe) com ganho de XP normal. O atributo Ganho de XP e a carta Aprendiz fazem as cartas chegarem antes.
@@ -520,7 +530,7 @@ const BONUS_ART={"cora": "data:image/webp;base64,UklGRmwpAABXRUJQVlA4WAoAAAAQAAA
 function bonusTex(k){return bTex[k]||(bTex[k]=new THREE.TextureLoader().load(BONUS_ART[k]));}
 const BON={cora:{col:0xe2574c,n:'+1 coração'},ouro:{col:0xe8b14a,n:'+gold'},flecha:{col:0xfff1a0,n:'Tiro triplo!'},relogio:{col:0x5aa2e8,n:'Inimigos lentos!'}};
 // Moeda rara: 0,819% de chance a cada bônus que aparece. Dá +1 vaga de carta só nesta fase. Arte desenhada no código.
-const RARE_CHANCE=.00819; let testRare=false, testMina=false;
+const RARE_CHANCE=.00819; let testRare=false, testMina=false, testCarta=null;
 BON.vaga={col:0xb46cff,n:'Moeda rara: +1 vaga de carta nesta fase!'};
 bTex.vaga=canvasTex(160,160,(x,w,h)=>{const c=80;
   const gl=x.createRadialGradient(c,c,40,c,c,79);gl.addColorStop(0,'rgba(214,160,255,.6)');gl.addColorStop(1,'rgba(214,160,255,0)');x.fillStyle=gl;x.beginPath();x.arc(c,c,79,0,7);x.fill();
@@ -1636,6 +1646,7 @@ function startPhase(keep){
   clearWorld();
   resetPhaseStuff();
   if(testMina&&location.hash==='#teste')S.cards.minas=1; // teste: já começa com Minas terrestres
+  if(testCarta&&location.hash==='#teste')S.cards[testCarta]=1; // teste: já começa com uma das cartas novas
   snap=clone(S);
   const st=stats();
   run={t:0,wave:1,toSpawn:waveCount(1),spawnT:0,waveGap:0,boss:null,bossSpawned:false,en:[],ar:[],bo:[],fx:[],
@@ -1716,7 +1727,7 @@ function kill(e){
   sfx('kill'); scene.remove(e.m); run.en.splice(run.en.indexOf(e),1);
   {const p=e.m.position,z=e.s,B=e.T.boss;fxSprite(e.m.material.map,p,z,0xffffff,.22,(f)=>{const k=1-Math.max(0,f.life/f.max);f.m.scale.set(z*(1+.5*k),z*(1-.4*k),1);f.m.material.opacity=1-k;});
    burst(p,XM==='sorte'?0xc48a46:0xfff0c8,B?26:7,B?10:5,B?1.5:.75);if(B){ringFx(p,0xffffff,2,16,.6);shake(1);} coinFly(p,B?12:(e.T.g>=10?3:1));}
-  const st=stats(); addGold(Math.round(e.T.g*st.goldm*phaseGold()*PK().gold));if(XM==='sorte')run.xmK=(run.xmK||0)+1; gainXp(e.T.xp*st.xpm);
+  const st=stats(); addGold(Math.round(e.T.g*st.goldm*phaseGold()*PK().gold));if(XM==='sorte')run.xmK=(run.xmK||0)+1; gainXp(e.T.xp*st.xpm); if(st.veneno&&e.pois>0)spreadPoison(e);
   if(st.vamp){run.kills=(run.kills||0)+1;if(run.kills%25===0&&run.hp<st.maxH){run.hp++;toast('Vampiro: +1 coração');}}
   dailyAdd('kill');if(e.T.fly)dailyAdd('fly');if(e.type==='golem')dailyAdd('tank');if(e.T.boss)dailyAdd('boss');
   evDrop(e);
@@ -1737,6 +1748,8 @@ function hitEnemy(e,ar){
     const b=new THREE.Mesh(new THREE.SphereGeometry(ar.boom,14,10),new THREE.MeshBasicMaterial({color:ar.fixed?0xff7ad9:0xff9a40,transparent:true,opacity:.45}));
     b.position.copy(e.m.position);scene.add(b);run.fx.push({m:b,life:.18});shake(.15);}
   if(ar.fixed)return;
+  if(st.veneno){const nd=VENENO.pct*st.dmg*(ar.half?.5:1)*fo;e.poisD=e.pois>0?Math.max(e.poisD,nd):nd;e.pois=VENENO.dur;} // Flecha venenosa (carta)
+  if(st.divide&&!ar.sub&&!ar.spl&&!ar.bume&&!ar.ev&&ar.m.isMesh){ar.spl=1;splitArrow(e,ar);} // Flecha dividida (carta): só no 1º acerto
   if(ar.ev){const b=ar.base||ar.dmg,hf=ar.half?.5:1,p=e.m.position; // armas especiais de evento
     if(ar.el==='fogo'){const w=e.burn>0?e.burnD:0;e.burn=3;e.burnD=Math.max(w,b*.25*hf);burst(p,0xff8a3a,4,5,.55);}
     else if(ar.el==='veneno'){const w=e.pois>0?e.poisD:0;e.pois=4;e.poisD=Math.max(w,b*.3*hf);burst(p,0x7dff6a,5,4,.6);}
@@ -1763,6 +1776,102 @@ function loseHeart(){
 }
 // Gold ganho na fase (inimigos, bônus). Se perder ou sair, fica com 50% dele.
 function addGold(v){S.gold+=v;if(run)run.earned=(run.earned||0)+v;}
+// ---------- Cartas novas (pedido do Arteco, 2026-12-12: "Cartas novas diferentes") ----------
+// Bumerangue, Flecha venenosa, Flecha dividida, Ventania, Balista na muralha, Nevasca, Bônus em dobro e Cão de guarda.
+// Os desenhos são feitos no código (contorno escuro, como o resto do jogo) e só são criados quando a carta aparece pela primeira vez.
+const BUME={every:2.5,T:1.6,dmg:1.2,side:1};              // bumerangue: a cada 2,5 s, 1,6 s de voo, 1,2x dano na ida e na volta
+const BAL={every:8,dmg:4,speed:28};                         // balista: a cada 8 s, 4x dano em todos da coluna
+const VENTO={every:20,push:4,boss:1};                       // ventania: empurra 4 (chefe 1) para trás
+const NEVE={every:25,freeze:2};                             // nevasca: congela todos por 2 s
+const VENENO={pct:.3,dur:4,spread:3,r:3.2};                 // veneno: 30% do dano por segundo por 4 s; passa para até 3 num raio de 3,2
+const DOG={every:6,reach:5,pct:.6,boss:.06,size:1.9,y:2.4,home:{x:-4,z:PZ-.95}}; // cão: sentado na muralha, morde a cada 6 s
+function drawBume(x){const P=()=>{x.beginPath();x.moveTo(4,50);x.lineTo(10,21);x.quadraticCurveTo(12,8,25,9);x.lineTo(55,13);x.quadraticCurveTo(62,19,55,24);
+    x.lineTo(31,22);x.quadraticCurveTo(24,22,22,29);x.lineTo(17,53);x.quadraticCurveTo(10,60,4,50);x.closePath();};
+  P();x.fillStyle='#e3a457';x.fill();x.save();P();x.clip();x.fillStyle='#d2442f';x.beginPath();x.arc(10,57,11,0,7);x.arc(60,18,11,0,7);x.fill(); // pontas vermelhas
+  x.strokeStyle='rgba(255,246,220,.8)';x.lineWidth=3;x.lineCap='round';x.beginPath();x.moveTo(10,42);x.lineTo(14,22);x.quadraticCurveTo(15,13,25,13);x.lineTo(46,16);x.stroke();x.restore();
+  P();x.lineWidth=4;x.strokeStyle=XO;x.stroke();}
+function drawBolt(x){x.lineWidth=3;
+  x.fillStyle='#8a5a30';x.beginPath();x.rect(12,18,8,92);x.fill();x.stroke();                                   // haste de madeira
+  x.fillStyle='#d8443a';x.beginPath();x.moveTo(16,90);x.lineTo(30,124);x.lineTo(16,114);x.lineTo(2,124);x.closePath();x.fill();x.stroke(); // penas
+  x.fillStyle='#c8d0d6';x.beginPath();x.moveTo(16,2);x.lineTo(28,26);x.lineTo(16,21);x.lineTo(4,26);x.closePath();x.fill();x.stroke();   // ponta de ferro
+  x.fillStyle='rgba(255,255,255,.6)';x.beginPath();x.moveTo(16,6);x.lineTo(21,18);x.lineTo(16,16);x.closePath();x.fill();}
+function drawWind(x){x.lineCap='round';
+  for(const [cx,w,a] of [[18,5,.9],[34,4,.7],[48,5,.85]]){x.strokeStyle=`rgba(255,255,255,${a})`;x.lineWidth=w;x.beginPath();
+    for(let y=122;y>=6;y-=4){const px=cx+Math.sin(y*.08+cx)*5;y===122?x.moveTo(px,y):x.lineTo(px,y);}x.stroke();}}
+function drawFlake(x){x.lineCap='round';x.translate(32,32);
+  for(const [c,w] of [['rgba(150,205,255,.9)',6],['#ffffff',3]]){x.strokeStyle=c;x.lineWidth=w;
+    for(let i=0;i<6;i++){x.save();x.rotate(i*Math.PI/3);x.beginPath();x.moveTo(0,0);x.lineTo(0,-26);x.moveTo(0,-15);x.lineTo(-7,-22);x.moveTo(0,-15);x.lineTo(7,-22);x.stroke();x.restore();}}}
+function drawDog(x){const E=(cx,cy,rx,ry,r)=>{x.beginPath();x.ellipse(cx,cy,rx,ry,r||0,0,7);},F=(c,w)=>{x.fillStyle=c;x.fill();if(w!==0){x.lineWidth=w||5;x.strokeStyle=XO;x.stroke();}};
+  const fur='#c98a4b',dark='#7a4a26',cream='#f6e3c6';
+  x.lineWidth=13;x.strokeStyle=XO;x.beginPath();x.moveTo(90,104);x.quadraticCurveTo(116,98,110,74);x.stroke(); // rabo
+  x.lineWidth=7;x.strokeStyle=fur;x.beginPath();x.moveTo(90,104);x.quadraticCurveTo(116,98,110,74);x.stroke();
+  E(64,94,31,28);F(fur);E(64,99,15,18);F(cream,0);                                   // corpo sentado e peito
+  E(51,120,11,7);F(cream,4);E(77,120,11,7);F(cream,4);                               // patas
+  x.lineWidth=3;x.strokeStyle=XO;for(const px of [47,51,55,73,77,81]){x.beginPath();x.moveTo(px,117);x.lineTo(px,121);x.stroke();}
+  E(64,50,31,28);F(fur);                                                             // cabeça
+  E(35,52,10,22,.35);F(dark);E(93,52,10,22,-.35);F(dark);                            // orelhas caídas
+  E(64,64,16,11);F(cream,4);                                                         // focinho
+  E(66,73,5,6);F('#ff7f93',3);                                                       // linguinha
+  x.lineWidth=3;x.strokeStyle=XO;x.beginPath();x.moveTo(64,60);x.lineTo(64,65);x.moveTo(57,64);x.quadraticCurveTo(64,71,71,64);x.stroke();
+  E(64,57,6.5,4.5);F('#2a1a12',3);x.fillStyle='rgba(255,255,255,.8)';x.beginPath();x.arc(62,55.5,1.6,0,7);x.fill(); // nariz
+  for(const ex of [52,76]){E(ex,45,5.5,6);F('#20140e',0);x.fillStyle='#fff';x.beginPath();x.arc(ex-1.8,43,2,0,7);x.fill();} // olhos
+  x.lineWidth=10;x.strokeStyle=XO;x.beginPath();x.moveTo(42,74);x.quadraticCurveTo(64,86,86,74);x.stroke();       // coleira
+  x.lineWidth=6;x.strokeStyle='#d23c3c';x.beginPath();x.moveTo(42,74);x.quadraticCurveTo(64,86,86,74);x.stroke();
+  x.beginPath();x.arc(64,85,5.5,0,7);F('#ffd24a',3);}                                // plaquinha
+let NCT=null;
+function ncTex(){if(NCT)return NCT;const T=NCT={bume:xmCv(64,64,drawBume),bolt:xmCv(32,128,drawBolt),wind:canvasTex(64,128,drawWind),flake:canvasTex(64,64,drawFlake),dog:xmCv(128,128,drawDog)};
+  T.bumeMat=new THREE.SpriteMaterial({map:T.bume,transparent:true});T.boltMat=new THREE.SpriteMaterial({map:T.bolt,transparent:true});return T;}
+const nearWall=z=>run.en.some(e=>e.hp>0&&e.m.position.z<z);
+// Bumerangue: sai da mão do arqueiro, sobe fazendo uma curva e volta para onde ele está agora. Acerta na ida e de novo na volta.
+function throwBoomerang(){const st=stats(),x0=player.position.x,z0=player.position.z+.4,top=cam.position.z+cam.top-3,R=Math.max(6,Math.min(15,top-z0));
+  const m=new THREE.Sprite(ncTex().bumeMat);m.scale.set(1.3,1.3,1);m.position.set(x0,1.25,z0);scene.add(m);
+  run.ar.push({m,bume:1,t:0,T:BUME.T,R,x0,z0,side:Math.random()<.5?-1:1,vx:0,vz:0,dmg:st.dmg*BUME.dmg,pierce:999,boom:0,bounce:0,half:false,big:.8,home:false,hit:new Set()});sfx('shot');}
+function bumeMove(a,dt){a.t+=dt;const k=Math.min(1,a.t/a.T),P=player.position;
+  if(k>=.5&&!a.back){a.back=1;a.hit.clear();} // na volta pode acertar os mesmos de novo
+  const s=k<.5?0:(k-.5)*2,bx=a.x0+(P.x-a.x0)*s,bz=a.z0+(P.z+.4-a.z0)*s;
+  a.m.position.x=bx+Math.sin(k*6.2832)*BUME.side*a.side;a.m.position.z=bz+a.R*Math.sin(k*3.1416);a.m.material.rotation+=dt*16;
+  return k>=1;}
+// Balista: a cada 8 s uma flecha gigante sai da muralha na coluna do inimigo mais perto e atravessa o caminho todo.
+function fireBallista(){const top=cam.position.z+cam.top-1;let tg=null;
+  for(const e of run.en){const z=e.m.position.z;if(e.hp<=0||z>top)continue;if(!tg||z<tg.m.position.z)tg=e;}
+  if(!tg)return false;const x=tg.m.position.x,m=new THREE.Sprite(ncTex().boltMat);m.scale.set(.95,3.8,1);m.position.set(x,1.5,PZ-1);scene.add(m);
+  run.ar.push({m,bal:1,vx:0,vz:BAL.speed,dmg:stats().dmg*BAL.dmg,pierce:999,boom:0,bounce:0,half:false,big:1.6,home:false,hit:new Set(),fixed:true});
+  ringFx({x,y:1.4,z:PZ-.8},0xffe0a0,.8,3.4,.3);burst({x,y:1,z:PZ-.6},0xd9c3a0,8,4,.6);shake(.3);sfx('bal');return true;}
+// Ventania: empurra todos os inimigos para trás (o chefe só um pouco).
+function gust(){for(const e of run.en){if(e.hp<=0)continue;const p=e.m.position;p.z=Math.min(SPAWNZ,p.z+(e.T.boss?VENTO.boss:VENTO.push));}
+  const T=ncTex();for(let i=0;i<14;i++){const x=(Math.random()*2-1)*(HALF+.5),z=PZ+Math.random()*17,sp=12+Math.random()*6;
+    fxSprite(T.wind,{x,y:2.2,z},1,0xffffff,.65+Math.random()*.25,(f,dt)=>{f.m.position.z+=sp*dt;const k=1-Math.max(0,f.life/f.max);f.m.scale.set(1.3,2.6,1);f.m.material.opacity=Math.min(1,k*6)*(1-k);});}
+  toast('Ventania! Inimigos empurrados');sfx('vento');shake(.25);}
+// Nevasca: todos os inimigos congelam por 2 s (usa o mesmo gelo do Coração de gelo).
+function nevasca(){run.freeze=Math.max(run.freeze||0,NEVE.freeze);flash(0xcfefff);
+  const T=ncTex();for(let i=0;i<26;i++){const x=(Math.random()*2-1)*(HALF+1),z=PZ+Math.random()*20,sp=1.5+Math.random()*2,r=Math.random()*6,sz=.45+Math.random()*.4;
+    fxSprite(T.flake,{x,y:2.2,z},sz,0xffffff,1.7+Math.random()*.6,(f,dt)=>{f.m.position.z-=sp*dt;f.m.position.x+=Math.sin(run.t*2+r)*dt*.6;f.m.material.rotation+=dt*1.5;
+      const k=Math.max(0,f.life/f.max);f.m.material.opacity=Math.min(1,(1-k)*6,k*3);});}
+  toast('Nevasca! Inimigos congelados');sfx('neve');}
+// Flecha dividida: no primeiro acerto a flecha se parte em duas na diagonal, cada uma com metade do dano.
+function splitArrow(e,ar){if(run.ar.length>140)return;const p=ar.m.position,sp=Math.hypot(ar.vx,ar.vz)||20,a0=Math.atan2(ar.vx,ar.vz);
+  for(const s of [-1,1]){const a=a0+s*.55,m=new THREE.Mesh(arrowGeo,ar.m.material);m.scale.copy(ar.m.scale).multiplyScalar(.75);m.position.copy(p);m.rotation.y=a;scene.add(m);
+    run.ar.push({m,vx:Math.sin(a)*sp,vz:Math.cos(a)*sp,dmg:ar.dmg*.5,pierce:0,boom:0,bounce:0,half:true,big:0,home:false,hit:new Set([e]),sub:1,fall:ar.fall,tr:ar.tr||0});}}
+// Flecha venenosa: quando um inimigo envenenado morre, o veneno passa para até 3 inimigos por perto.
+function spreadPoison(e){const p=e.m.position.clone();let n=0;
+  for(const o of run.en){if(n>=VENENO.spread)break;if(o.hp<=0)continue;const q=o.m.position;if((q.x-p.x)**2+(q.z-p.z)**2>VENENO.r**2)continue;
+    o.poisD=o.pois>0?Math.max(o.poisD,e.poisD):e.poisD;o.pois=VENENO.dur;n++;
+    fxSprite(puffTex,p,.75,0x7dff6a,.3,(f)=>{const k=1-Math.max(0,f.life/f.max);f.m.position.x=p.x+(q.x-p.x)*k;f.m.position.z=p.z+(q.z-p.z)*k;f.m.material.opacity=1-k*.4;});}
+  if(n)burst(p,0x7dff6a,6,4,.6);}
+// Cão de guarda: fica sentado na muralha; quando um inimigo chega perto, corre, morde e volta. Depois espera 6 s.
+let dog=null;
+function stepDog(dt){const D=run.dog||(run.dog={s:'idle',t:0,cd:1.5}),H=DOG.home,m=dog,p=m.position;
+  if(D.s==='idle'){p.x=H.x;p.z=H.z;D.cd-=dt;m.material.rotation=Math.sin(run.t*2.5)*.04;
+    if(D.cd<=0){let tg=null;for(const e of run.en){const z=e.m.position.z;if(e.hp>0&&z<PZ+DOG.reach&&(!tg||z<tg.m.position.z))tg=e;}
+      if(tg){D.s='go';D.t=0;D.e=tg;D.x0=p.x;D.z0=p.z;D.T=Math.max(.12,Math.min(.4,Math.hypot(tg.m.position.x-p.x,tg.m.position.z-p.z)/28));sfx('au');}}}
+  else if(D.s==='go'){const e=D.e;D.t+=dt;
+    if(!run.en.includes(e)||e.hp<=0){D.s='back';D.t=0;D.x0=p.x;D.z0=p.z;D.cd=1;} // o alvo sumiu antes: volta e tenta logo de novo
+    else{const k=Math.min(1,D.t/D.T),q=e.m.position;p.x=D.x0+(q.x-D.x0)*k;p.z=D.z0+(q.z-.4-D.z0)*k;m.material.rotation=(q.x>D.x0?-1:1)*.25;
+      if(k>=1){const d=e.max*(e.T.boss?DOG.boss:DOG.pct);hurt(e,d);dmgNum(q,d,true);burst(q,0xffffff,6,5,.6);ringFx(q.clone(),0xffd24a,.6,2.4,.25);shake(.2);sfx('chop');
+        if(!e.T.boss)q.z=Math.min(SPAWNZ,q.z+1);D.s='back';D.t=0;D.x0=p.x;D.z0=p.z;D.cd=DOG.every;}}}
+  else{D.t+=dt;const k=Math.min(1,D.t/.45),s=k*k*(3-2*k);p.x=D.x0+(H.x-D.x0)*s;p.z=D.z0+(H.z-D.z0)*s;m.material.rotation*=.9;if(k>=1)D.s='idle';}
+  const hop=D.s==='idle'?Math.max(0,Math.sin(run.t*3))*.03:Math.abs(Math.sin(run.t*24))*.12; // respira sentado, pula correndo
+  m.scale.set(DOG.size*(1-hop*.5),DOG.size*(1+hop),1);}
 // ---------- Minas terrestres (carta, ideia do Arteco 2026-11-27) ----------
 // A cada 15 s uma mina sai da terra em qualquer lugar do mapa e fica esperando, com a luz vermelha piscando.
 // Inimigo que anda no chão e pisa nela faz explodir: todos numa área pequena perdem 19,08% da vida máxima (chefe também).
@@ -1794,6 +1903,8 @@ function stepMines(dt){if(!run.mines||!run.mines.length)return;
     if(mn.t<.35)continue; // ainda saindo da terra
     const p=mn.m.position;for(const e of run.en){if(e.T.fly||e.hp<=0)continue;const q=e.m.position;if((q.x-p.x)**2+(q.z-p.z)**2<(e.r+.45)**2){boomMine(mn);break;}}}}
 $('tXm').onclick=()=>{const L=[null,'sorte','azar'];testXm=L[(L.indexOf(testXm)+1)%3];$('tXm').textContent='Natal: '+(testXm||'automático');};
+$('tCarta').onclick=()=>{const L=[null,'bume','veneno','divide','vento','balista','neve','bonus2','cao'];testCarta=L[(L.indexOf(testCarta)+1)%L.length];
+  $('tCarta').textContent='Carta nova: '+(testCarta?CARDS.find(c=>c.id===testCarta).n:'nenhuma');};
 $('tMina').onclick=()=>{testMina=!testMina;$('tMina').textContent='Minas: '+(testMina?'começa com a carta':'normal');};
 // ---------- Missões diárias ----------
 // 3 missões sorteadas por dia (mesmo sorteio o dia todo). Progresso conta em todas as partidas, até nas que você perde.
@@ -1983,6 +2094,8 @@ function syncUnits(){const st=stats();
   if(st.cav&&!knight){knight=new THREE.Group();const b=new THREE.Mesh(new THREE.BoxGeometry(1.1,1.4,.6),new THREE.MeshLambertMaterial({color:0xb8c0c8}));b.position.y=.7;knight.add(b);
     const s=new THREE.Mesh(new THREE.BoxGeometry(1.5,1,.15),new THREE.MeshLambertMaterial({color:0x8a3a2a}));s.position.set(0,.8,.4);knight.add(s);scene.add(knight);}
   if(!st.cav&&knight){scene.remove(knight);knight=null;}
+  if(st.cao&&!dog){dog=mkSprite(ncTex().dog,DOG.size,DOG.size,DOG.y);dog.position.x=DOG.home.x;dog.position.z=DOG.home.z;scene.add(dog);if(run)run.dog=null;}
+  if(!st.cao&&dog){scene.remove(dog);dog=null;}
   shieldMesh.visible=!!(run&&run.shield);
 }
 
@@ -2221,6 +2334,12 @@ function step(dt){
   if(st.esc&&!run.shield){run.shieldT-=dt;if(run.shieldT<=0)run.shield=true;}
   if(run.shield&&!shieldMesh.visible){const p=player.position.clone();ringFx(p,0x9fdcff,5,3.4,.3);} shieldMesh.visible=!!run.shield; animShield(dt,run.t);
   if(st.chuva){run.rainT-=dt;if(run.rainT<=0){run.rainT=15;flash(0xe8b14a);for(const e of [...run.en])hurt(e,st.dmg*2);toast('Chuva de flechas!');}}
+  // Cartas novas (2026-12-12): só disparam quando ajudam (tem inimigo na tela ou perto da muralha)
+  if(st.bume&&run.en.length){run.bumeT=(run.bumeT??1)-dt;if(run.bumeT<=0){run.bumeT=BUME.every;throwBoomerang();}}
+  if(st.balista){run.balT=(run.balT??3)-dt;if(run.balT<=0&&fireBallista())run.balT=BAL.every;}
+  if(st.vento){run.ventoT=(run.ventoT??10)-dt;if(run.ventoT<=0&&nearWall(PZ+14)){run.ventoT=VENTO.every;gust();}}
+  if(st.neve){run.neveT=(run.neveT??12)-dt;if(run.neveT<=0&&nearWall(PZ+18)){run.neveT=NEVE.every;nevasca();}}
+  if(dog)stepDog(dt);
   // Erva curativa: sem vida cheia, recupera 1 coração a cada 40 s
   if(st.erva){const cd=40;if(run.hp<st.maxH){run.healT=(run.healT??cd)-dt;if(run.healT<=0){run.healT=cd;run.hp++;toast('Erva curativa: +1 coração');ringFx(player.position.clone(),0x7dffa0,1,3.4,.4);sfx('bonus');bump($('hearts'));}}else run.healT=cd;}
   // Coração de gelo: inimigos parados por alguns segundos
@@ -2229,6 +2348,7 @@ function step(dt){
   // flechas
   for(const a of [...run.ar]){
     if(a.life!=null){a.life-=dt;if(a.life<=0){scene.remove(a.m);run.ar.splice(run.ar.indexOf(a),1);continue;}} // pipocas somem rápido
+    if(a.bume&&bumeMove(a,dt)){burst(a.m.position,0xffe2a0,3,3,.4);scene.remove(a.m);run.ar.splice(run.ar.indexOf(a),1);continue;} // bumerangue voltou para a mão
     if(a.flap)a.m.scale.x=a.s0*(.72+.28*Math.abs(Math.sin(run.t*14+a.ph))); // morcego batendo as asas
     if(a.home){const t=nearest(a.m.position.x,a.m.position.z);if(t){const sp=Math.hypot(a.vx,a.vz),dx=t.m.position.x-a.m.position.x,dz=t.m.position.z-a.m.position.z,d=Math.hypot(dx,dz)||1,k=Math.min(1,dt*5);
       a.vx+=(dx/d*sp-a.vx)*k;a.vz+=(dz/d*sp-a.vz)*k;const n=Math.hypot(a.vx,a.vz)||1;a.vx*=sp/n;a.vz*=sp/n;a.m.rotation.y=Math.atan2(a.vx,a.vz);}}
@@ -2291,7 +2411,7 @@ function step(dt){
       fxSprite(bonusTex(b.k),p,1.7,0xffffff,.3,(f)=>{const k=1-Math.max(0,f.life/f.max),z=1.7*(1+k*1.2);f.m.scale.set(z,z,1);f.m.material.opacity=1-k;});ringFx(p,0xfff3b0,1,4,.35);if(b.k==='ouro')coinFly(p,3+Math.round(bagG/70));
       let msgB=b.k==='ouro'?'+'+bagG+' gold':BON[b.k].n;
       if(b.k==='cora'){if(run.hp<st.maxH)run.hp++;else{addGold(25);msgB='Vida cheia: +25 gold';}}
-      dailyAdd('bonus'); if(b.k==='ouro'){addGold(bagG);dailyAdd('gold');} if(b.k==='vaga'){run.extraSlots=(run.extraSlots||0)+1;banner('VAGA EXTRA!');ringFx(p,0xc58bff,1,7,.5);shake(.4);} if(b.k==='flecha')run.triple=8; if(b.k==='relogio')run.slowAll=5; toast(msgB);sfx('bonus');}
+      dailyAdd('bonus'); if(b.k==='ouro'){addGold(bagG);dailyAdd('gold');} if(b.k==='vaga'){run.extraSlots=(run.extraSlots||0)+1;banner('VAGA EXTRA!');ringFx(p,0xc58bff,1,7,.5);shake(.4);} if(b.k==='flecha')run.triple=8*(st.bonus2?2:1); if(b.k==='relogio')run.slowAll=5*(st.bonus2?2:1); toast(msgB);sfx('bonus');}
     else if(p.z<PZ-1){scene.remove(b.m);run.bo.splice(run.bo.indexOf(b),1);}}
   for(const f of [...run.fx]){f.life-=dt;if(f.upd)f.upd(f,dt);if(f.life<=0){scene.remove(f.m);if(f.own)f.m.material.dispose();run.fx.splice(run.fx.indexOf(f),1);}}
 }
@@ -2452,7 +2572,7 @@ $('heroImg').src=archerCanvas('front',PAL_MAIN).toDataURL();
 // No site, cada publicação grava version.json com a versão nova. O jogo confere a cada minuto, quando você volta para a aba e toda vez que volta ao menu.
 // Só com internet: antes de recarregar, baixa a versão nova inteira; se não conseguir, continua jogando na versão atual.
 // Se tiver versão nova, recarrega sozinho quando estiver no menu (nunca no meio da fase). O progresso fica salvo.
-const BUILD='0162741fe7',BUILD_DATE='12/12 15:30'; // trocados na hora de publicar no site
+const BUILD='d66f5c8cdd',BUILD_DATE='12/12 18:32'; // trocados na hora de publicar no site
 let updWant=null,updGoing=false,updBad={v:'',n:0,until:0},updLast=0,hubBoot=false;
 function menuLivre(){const semJanela=['mCards','mAttr','mQuit','mJourney','mDaily','mEvent','mArms','mPause','mMsg'].every(id=>$(id).hidden);
   if(run&&run.fl)return semJanela&&$('mStart').hidden; // na Floresta pode: tudo fica salvo a cada árvore, e o jogo volta direto para ela
